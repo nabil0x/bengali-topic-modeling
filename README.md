@@ -1,24 +1,29 @@
 # Language-Aware Topic Modeling for Bengali Mental Health Corpora
 
-This repository contains the analysis code and manuscript for the paper **"Language-Aware Topic Modeling for Non-Latin Low-Resource Mental Health Corpora"**, which introduces the **Bengali-Aware Preprocessing Continuum (BAPC)** — a diagnostic framework for evaluating preprocessing and model compatibility in low-resource topic modeling.
+Analysis code for the paper **"Language-Aware Topic Modeling for Non-Latin Low-Resource Mental Health Corpora"**, which introduces the **Bengali-Aware Preprocessing Continuum (BAPC)** — a diagnostic framework for evaluating preprocessing and model compatibility in low-resource topic modeling.
 
-## Paper
+## Citation
 
-The manuscript (`manuscript/paper1_topic_modeling_v4.tex`) presents:
+If you use this code or framework, please cite:
 
-- **BAPC Framework**: A systematic preprocessing ablation across 7 strategies showing that minimal preprocessing outperforms aggressive cleaning by 21.5% for Bengali text
-- **Cross-Paradigm Comparison**: LDA, NMF, BERTopic, and Top2Vec evaluated on coherence, stability, network structure, and human judgment
-- **Tool-Level Diagnostics**: Documentation of systematic failures in English-centric NLP tools when applied to Bengali (Top2Vec, BERTopic defaults, scikit-learn TF-IDF)
-- **Multi-Layer Evaluation**: Automated metrics, seed stability (20 initializations), topic-network analysis, computational expert evaluation, and three-annotator human validation
-- **Practical Guidelines**: Actionable recommendations for topic modeling in morphologically rich, low-resource languages
+```bibtex
+@article{nabil2026bengali,
+  title={Language-Aware Topic Modeling for Non-Latin Low-Resource Mental Health Corpora},
+  author={Nabil, Ann Naser},
+  year={2026}
+}
+```
+
+## Dataset
+
+The Bengali mental health dataset (Moner Janala) is available at Zenodo:
+
+> Mollah, M. A. R., & Nabil, A. N. (2026). Moner Janala: A Curated Bengali Mental Health Advice Dataset from Newspaper Columns [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.21481172
 
 ## Repository Structure
 
 ```
 .
-├── manuscript/
-│   ├── paper1_topic_modeling_v4.tex    # LaTeX source
-│   └── paper1_topic_modeling_v4.pdf    # Compiled PDF
 ├── analysis_v4/
 │   ├── config.py                       # Configuration and preprocessing parameters
 │   ├── data_loader.py                  # Data loading utilities
@@ -39,7 +44,6 @@ The manuscript (`manuscript/paper1_topic_modeling_v4.tex`) presents:
 ### Prerequisites
 
 - Python 3.10+
-- XeLaTeX (for compiling the manuscript with Bengali Unicode)
 
 ### Install Dependencies
 
@@ -61,14 +65,6 @@ This reproduces all results reported in the paper:
 - Topic network analysis
 - Expert evaluation (3 judge profiles × 5 dimensions)
 
-### Compile Manuscript
-
-```bash
-cd manuscript
-xelatex paper1_topic_modeling_v4.tex
-xelatex paper1_topic_modeling_v4.tex  # Second pass for cross-references
-```
-
 ## Key Findings
 
 | Finding | Value |
@@ -79,28 +75,12 @@ xelatex paper1_topic_modeling_v4.tex  # Second pass for cross-references
 | Least stable model | LDA (Jaccard = 0.223) |
 | Failed model | Top2Vec (non-ASCII corruption) |
 
-## Citation
-
-If you use this code or framework, please cite:
-
-```bibtex
-@article{nabil2026bengali,
-  title={Language-Aware Topic Modeling for Non-Latin Low-Resource Mental Health Corpora},
-  author={Nabil, Ann Naser},
-  year={2026}
-}
-```
-
 ## License
 
-This code is provided for research reproducibility. Please check the license for specific terms.
+This code is provided for research reproducibility.
 
 ## Contact
 
 For questions about the code or analysis:
 - **Ann Naser Nabil**: [ann.n.nabil@gmail.com](mailto:ann.n.nabil@gmail.com)
 - **ORCID**: [0009-0006-3561-045X](https://orcid.org/0009-0006-3561-045X)
-
-## Data Availability
-
-The Bengali mental health corpus (Moner Janala) is available from the corresponding author upon reasonable request, subject to Prothom Alo's terms of use.

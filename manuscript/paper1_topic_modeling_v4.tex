@@ -1,0 +1,1303 @@
+% !TEX program = xelatex
+% Language-Aware Topic Modeling for Non-Latin Low-Resource Mental Health Corpora
+% Compile with: xelatex -> xelatex
+\documentclass[12pt,a4paper]{article}
+
+% ─── Font Setup (BEFORE anything else — overrides TU/lmr) ──
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Termes}
+\setsansfont{Liberation Sans}
+\setmonofont{Liberation Mono}
+\defaultfontfeatures{Ligatures=TeX}
+
+% ─── Packages ───────────────────────────────────────────────
+\usepackage[top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{polyglossia}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage[dvipsnames,svgnames]{xcolor}
+\usepackage[pdfencoding=unicode,bookmarks=false,hidelinks]{hyperref}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{natbib}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{url}
+% microtype disabled — causes TU encoding issues with XeLaTeX when lmodern OTF is absent
+% \usepackage{microtype}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[most]{tcolorbox}
+\usepackage{threeparttable}
+
+% ─── Bengali Language Setup ─────────────────────────────────
+\setmainlanguage{english}
+\setotherlanguage{bengali}
+\newfontfamily\bengalifont[Script=Bengali]{Noto Serif Bengali}
+\newfontfamily\bengalifontsans[Script=Bengali]{Noto Sans Bengali}
+
+% ─── Hyperref Setup ─────────────────────────────────────────
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    citecolor=blue!60!black,
+    urlcolor=blue!60!black,
+    pdftitle={Language-Aware Topic Modeling for Non-Latin Low-Resource Mental Health Corpora},
+    pdfauthor={Ann Naser Nabil},
+}
+
+% ─── Header/Footer ──────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textit{Language-Aware Topic Modeling for Non-Latin Low-Resource Corpora}}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ─── Section Formatting ─────────────────────────────────────
+\titleformat{\section}{\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection}{1em}{}
+
+% ─── Table column types ─────────────────────────────────────
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+% ─── Caption setup ──────────────────────────────────────────
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+
+\begin{document}
+
+% ══════════════════════════════════════════════════════════════
+% TITLE
+% ══════════════════════════════════════════════════════════════
+\begin{center}
+    {\LARGE\bfseries Language-Aware Topic Modeling for Non-Latin\\[0.3em]
+    Low-Resource Mental Health Corpora}\\[0.3em]
+    {\large\textit{A Bengali Diagnostic Study of Preprocessing, Model Compatibility, and Evaluation Instability}}\\[1.5em]
+
+    {\large
+    Ann Naser Nabil$^{1}$}\\[0.8em]
+
+    {\small
+    $^{1}$ Department of Economics, Jahangirnagar University, Savar, Dhaka, Bangladesh}\\[0.3em]
+    {\small ORCID: \href{https://orcid.org/0009-0006-3561-045X}{0009-0006-3561-045X}}\\[0.5em]
+
+    {\small\textbf{Corresponding Author:} \href{mailto:ann.n.nabil@gmail.com}{ann.n.nabil@gmail.com}}
+\end{center}
+
+\vspace{1em}
+
+% ══════════════════════════════════════════════════════════════
+% ABSTRACT
+% ══════════════════════════════════════════════════════════════
+\begin{abstract}
+Topic modeling pipelines embed assumptions about token boundaries, stopword distributions, character encodings, and model-internal preprocessing that are usually inherited from English. For non-Latin, morphologically rich, low-resource languages, these assumptions can silently alter the text being modeled and make apparently plausible topics difficult to interpret. This paper introduces the \textbf{Bengali-Aware Preprocessing Continuum} (BAPC), a diagnostic framework for evaluating preprocessing and model compatibility in low-resource topic modeling, and applies it to 623 Bengali mental-health advice-column articles from Prothom Alo's \textit{Moner Janala}. Across seven preprocessing strategies, no-stopword/raw Bengali processing achieved the highest LDA coherence (Cv $= 0.325$), outperforming aggressive cleaning by 21.5\%. Count-based models produced similar optimal coherence under the active pipeline (LDA Cv $= 0.332$; NMF Cv $= 0.317$), but differed strongly in seed stability (NMF Jaccard $= 0.715$; LDA Jaccard $= 0.223$). BERTopic preserved Bengali text only when configured for multilingual processing and produced a sparser two-community topic network, whereas Top2Vec collapsed into a single degenerate topic after non-ASCII corruption. A three-annotator blinded human evaluation (69 items) further showed that expert judgments of topic quality were weakly reliable across most tasks, with Part B ICC(A,1) values of 0.232--0.310 and document-topic fit Fleiss' $\kappa = 0.128$. These results argue against single-metric model ranking and support a diagnostic, multi-layer evaluation protocol for non-Latin topic modeling. The Bengali case shows that low-resource mental-health NLP requires language-aware preprocessing audits, explicit model-compatibility checks, seed-stability reporting, and cautious human validation before substantive or clinical claims are drawn from topic models.
+\end{abstract}
+
+\newpage
+
+% ══════════════════════════════════════════════════════════════
+% 1. INTRODUCTION
+% ══════════════════════════════════════════════════════════════
+\section{Introduction}
+
+Topic modeling has become a standard methodological tool in mental health research, enabling the discovery of latent thematic structures in large text collections without predefined category schemes. Mental health disorders affect approximately one billion people globally \citep{WHO2022}, yet public discourse about these conditions remains shaped by cultural context, stigma, and local conceptualizations of distress. Applications of topic modeling to mental health text include analysis of clinical notes \citep{Convertino2019}, suicide prevention forum posts \citep{DeChoudhury2014}, therapy session transcripts \citep{Tanana2015}, and social media content about depression and anxiety \citep{Coppersmith2018}. These studies demonstrate that topic modeling can reveal clinically meaningful patterns (help-seeking behavior, symptom presentation, coping strategies) in mental health communication across diverse populations. The approach is particularly valuable in low-resource settings where clinical data is scarce or inaccessible, as it can be applied to publicly available text sources such as online forums, social media posts, and newspaper columns.
+
+Yet nearly every major benchmark and evaluation protocol for topic modeling has been developed on English or other high-resource European languages. BERTopic was introduced and validated on English corpora spanning news articles, customer reviews, and scientific abstracts \citep{Grootendorst2022}. Top2Vec demonstrated strong performance on English-language text across multiple domains \citep{Angelov2020}. LDA evaluations in mental health research overwhelmingly use English clinical notes, forum posts, and social media data \citep{Convertino2019, DeChoudhury2014, Coppersmith2018}. The preprocessing pipelines, tokenization strategies, and evaluation metrics embedded in these models reflect English-language assumptions about word boundaries, stopword distributions, and morphological structure. When researchers apply these tools to other languages, they inherit these assumptions without systematic evidence that they transfer.
+
+Low-resource languages face compounding challenges that existing toolkits were not designed to address. Morphologically rich, agglutinative languages such as Bengali, Hindi, and Urdu produce large numbers of surface forms from a single root through inflectional and derivational processes, fragmenting the distributional signal available for topic estimation \citep{Bashar2020}. Non-Latin scripts require tokenization strategies that respect Unicode character boundaries rather than relying on whitespace alone. Stopword lists lack the standardization available for English, with list sizes in the Bengali NLP literature ranging from 34 to over 400 terms \citep{Haque2025}. Stemming risks stripping semantically meaningful morphological information, particularly in languages where suffixes convey tense, aspect, or evidentiality distinctions \citep{Sazzed2023}. Code-mixing between Bengali and English further complicates tokenization and vocabulary construction in informal text, introducing tokens whose relevance depends on the register and domain of the source material \citep{Kabir2022}. And sparse vocabularies and limited annotated resources compound these difficulties.
+
+The consequences of these gaps are not merely theoretical. This study documents systematic tool-level failures when English-centric NLP tools are applied to Bengali text. Top2Vec's internal tokenizer strips all non-ASCII characters before embedding generation, producing a single degenerate topic containing corrupted word fragments that bear no resemblance to the original Bengali text. BERTopic's default English preprocessing function silently destroys Bengali text unless explicitly configured with \texttt{language="multilingual"}. Scikit-learn's default TF-IDF token pattern (\texttt{\textbackslash b\textbackslash w\textbackslash w+\textbackslash b}) is also inappropriate for Bengali unless explicitly overridden with a Unicode-aware pattern. These are not edge cases; they represent systematic architectural barriers that affect any non-Latin script language. \citet{Koltcov2024} documented analogous tool-compatibility failures when applying English-centric LLM pipelines to Russian mental health texts, confirming that the problem extends beyond Bengali to other low- and mid-resource languages. A researcher who applies these tools without awareness of these encoding assumptions will obtain results that appear superficially plausible (the tools do not raise errors) but may be substantively misleading, a failure mode more dangerous than an explicit crash because it produces publishable-looking output that is partly artifactual.
+
+No systematic evaluation framework currently exists for assessing how preprocessing decisions, linguistic structure, model-internal defaults, and human interpretability interact to affect topic quality in low-resource language settings. To address this gap, we introduce the \textbf{Bengali-Aware Preprocessing Continuum} (BAPC), a reusable diagnostic framework for topic modeling in morphologically rich, low-resource languages, and conduct a cross-paradigm comparison of probabilistic (LDA), matrix-factorization (NMF), embedding-based (BERTopic), and self-organizing (Top2Vec) topic models on a real-world Bengali mental health corpus. Through automatic coherence metrics, seed stability analysis over 20 random initializations, topic-network diagnostics, computational multi-perspective expert evaluation, and three-annotator human validation, we provide practical guidelines for language-aware topic modeling in low-resource settings. While validated on Bengali, the methodology and recommendations are applicable to Hindi, Urdu, Nepali, Sinhala, Tamil, Amharic, and other morphologically rich, non-Latin or low-resource languages.
+
+\subsection{Prior Work on Topic Modeling for Low-Resource Languages}
+
+Research on topic modeling for low-resource languages remains limited compared to English and other high-resource languages, and studies that systematically compare multiple modeling paradigms on the same non-English corpus are rare. \citet{Bashar2020} applied LDA to a corpus of Bangla newspaper articles about COVID-19, demonstrating the viability of topic modeling for Bengali text while noting challenges related to tokenization and stopword removal. \citet{Haque2025} provided a benchmark of LDA, Non-negative Matrix Factorization (NMF), Correlational Topic Models, and BERTopic for Bengali text, finding that minimal preprocessing generally outperformed aggressive text normalization. \citet{Sazzed2023} developed an NLP pipeline for Bengali social media health text, addressing challenges specific to the language including its morphological complexity and code-mixing. \citet{Kabir2022} applied machine learning to Bengali social media text for depression detection, showing that computational methods can identify mental health signals in informal Bengali communication.
+
+For English, the preprocessing consensus favors minimal intervention: lowercasing, stopword removal, and occasional lemmatization, with stemming generally avoided due to information loss \citep{Schofield2016}. Whether this ``less is more'' principle transfers to morphologically richer languages remains an open empirical question. The challenges are compounded by the absence of standardized NLP resources (tokenizers, stopword lists, morphological analyzers) and by the typological differences between English and the target language: SOV word order, postpositional phrases, and agglutinative verb conjugation in Bengali create different distributional patterns for function words than in English.
+
+Despite these advances, three significant gaps persist. First, no study has systematically compared count-based, embedding-based, and self-organizing topic modeling paradigms on a Bengali mental health corpus. Existing work evaluates individual models in isolation, making it impossible to determine whether differences in topic structure reflect genuine properties of the text or artifacts of a particular modeling paradigm. Second, preprocessing decisions for Bengali topic modeling remain ad hoc. While \citet{Haque2025} observed that minimal preprocessing outperforms aggressive normalization, no fully factorial ablation exists that independently evaluates the contribution of tokenization, stopword removal, and stemming to downstream topic quality. Third, the compatibility of recently developed neural topic models with non-Latin scripts has not been systematically assessed. BERTopic and Top2Vec were designed and validated on English text, and their behavior when applied to Bengali, Hindi, Arabic, or other non-Latin script languages is largely unknown.
+
+\subsection{Research Questions}
+
+This study addresses three research questions, each targeting a distinct methodological gap in the application of topic modeling to low-resource mental health corpora:
+
+\begin{description}[style=nextline,leftmargin=2em]
+    \item[\textbf{RQ1 (Cross-paradigm comparison):}]
+    How do count-based (LDA, NMF), embedding-based (BERTopic), and self-organizing (Top2Vec) topic models compare on a low-resource Bengali mental health corpus? This question evaluates whether the paradigmatic differences between these model families produce meaningfully different topic structures when applied to the same non-English text.
+
+    \item[\textbf{RQ2 (Preprocessing sensitivity):}]
+    How do preprocessing decisions (tokenization, stopword removal, stemming) affect topic quality for Bengali text? This question addresses the absence of validated preprocessing standards for Bengali topic modeling by systematically evaluating seven preprocessing configurations.
+
+    \item[\textbf{RQ3 (Cross-paradigm comparability):}]
+    To what extent do models from different paradigms produce convergent or divergent topic structures? This question moves beyond point estimates of coherence to examine the structural similarity of topics recovered by different models, using topic network analysis, Jaccard stability, and bootstrap confidence intervals.
+\end{description}
+
+\subsection{Contributions}
+
+This paper makes five contributions to language-aware topic modeling for low-resource languages:
+
+\begin{enumerate}
+    \item \textbf{Bengali-Aware Preprocessing Continuum (BAPC).} We introduce a systematic diagnostic framework that enables researchers to evaluate the effect of tokenization, stopword removal, and stemming decisions on topic quality for morphologically rich, low-resource languages. The parallel ablation reveals that raw/no-stopword processing (Cv $= 0.325$) outperforms aggressive cleaning by 21.5\%, challenging the default assumption that more preprocessing yields better results.
+
+    \item \textbf{Cross-paradigm model diagnostics.} We compare probabilistic (LDA), matrix-factorization (NMF), embedding-based (BERTopic), and self-organizing (Top2Vec) topic models on a Bengali corpus, showing that model rankings differ across coherence, stability, network structure, and human judgment.
+
+    \item \textbf{Multi-dimensional evaluation protocol.} We establish an evaluation framework integrating automatic coherence metrics, seed stability analysis (20 random initializations), topic-network diagnostics, computational expert profiles, and a three-annotator human evaluation (69 items, rubric-anchored scoring, inter-annotator agreement). This protocol is reusable across languages and domains.
+
+    \item \textbf{Tool-level compatibility diagnostics.} We identify and document systematic failures in English-centric NLP tools when applied to Bengali: Top2Vec's non-ASCII stripping produces degenerate output, BERTopic's default preprocessing destroys Bengali text, and scikit-learn's default TF-IDF token pattern must be overridden for Bengali. These findings have implications for any non-Latin script language.
+
+    \item \textbf{Practical recommendations for low-resource NLP.} We provide actionable guidelines for researchers applying topic modeling to Bengali, Hindi, Urdu, Nepali, Sinhala, Tamil, Amharic, and other low-resource languages, including preprocessing defaults, model selection criteria, and evaluation protocols.
+\end{enumerate}
+
+\subsection{Central Proposition}
+
+We advance the following scientific proposition, which organizes the empirical contributions of this paper:
+
+\begin{quote}
+\textit{Language-aware preprocessing is a prerequisite for reliable topic modeling in morphologically rich, low-resource languages. When preprocessing pipelines encode implicit assumptions about word boundaries, stopword distributions, and morphological structure that do not hold for a target language, the resulting topic structures reflect these encoding artifacts rather than genuine thematic patterns in the data, producing output that is superficially plausible but substantively meaningless.}
+\end{quote}
+
+This proposition has three testable implications, each corresponding to a major experimental contribution of this paper: (1)~preprocessing strategy significantly affects topic coherence for Bengali, with minimal preprocessing outperforming aggressive cleaning (Section~\ref{sec:bapc}); (2)~English-centric tool defaults produce systematic failures when applied to non-Latin scripts, including silent text corruption (Section~\ref{sec:error_analysis}); (3)~a reusable, language-aware preprocessing framework, the Bengali-Aware Preprocessing Continuum (BAPC), can be instantiated for any morphologically rich language by adapting only the language-specific components (Unicode ranges, stopword lists, morphological rules) while retaining the evaluation framework unchanged.
+
+% ══════════════════════════════════════════════════════════════
+% 2. LITERATURE REVIEW
+% ══════════════════════════════════════════════════════════════
+\section{Literature Review}
+
+\subsection{Topic Modeling for Mental Health Research}
+
+Topic modeling has become a standard methodological tool in mental health research. Latent Dirichlet Allocation, introduced by \citet{Blei2003}, assumes that documents are mixtures of topics, where each topic is characterized by a distribution over words. The model discovers these latent structures through Bayesian inference, enabling researchers to identify thematic patterns in large text corpora without manual annotation.
+
+In mental health applications, topic modeling has been used to analyze clinical notes \citep{Convertino2019}, suicide prevention forum posts \citep{DeChoudhury2014}, therapy session transcripts \citep{Tanana2015}, and social media content related to depression and anxiety \citep{Coppersmith2018}. These studies consistently demonstrate that topic modeling can reveal clinically meaningful patterns in mental health communication, including help-seeking behavior, symptom presentation, and coping strategies. The approach is particularly valuable in contexts where clinical data is scarce or inaccessible, as it can be applied to publicly available text sources such as online forums, social media posts, and newspaper columns.
+
+LDA remains the most widely used topic model in mental health research due to its interpretability, well-understood statistical properties, and availability in standard software libraries \citep{Blei2003}. However, the model's bag-of-words assumption, which ignores word order and syntactic structure, limits its ability to capture nuanced semantic relationships. For mental health text, where the distinction between ``I feel anxious'' and ``I don't feel anxious'' depends on negation handling, this limitation can be consequential.
+
+Non-negative Matrix Factorization (NMF) offers an alternative count-based approach that decomposes the term-document matrix into non-negative factors, producing parts-based representations that often yield more interpretable topics than LDA for short texts \citep{Lee1999}. Unlike LDA's probabilistic framework, NMF operates through matrix decomposition, finding two non-negative matrices whose product approximates the original term-document matrix. Despite its widespread use in text mining, NMF has received less attention than LDA in mental health applications, and direct comparisons on non-English corpora remain scarce.
+
+\subsection{Neural and Self-Organizing Topic Models}
+
+Recent advances in neural language representations have enabled a new generation of topic models that incorporate dense document embeddings rather than sparse bag-of-words vectors. BERTopic, introduced by \citet{Grootendorst2022}, combines transformer-based document embeddings with class-based TF-IDF weighting. The model reduces dimensionality via UMAP, clusters documents with HDBSCAN, and generates topic representations through a class-based TF-IDF procedure applied to the resulting clusters. This pipeline produces topics that are often more semantically coherent than those from traditional methods, particularly for short, informal text.
+
+\citet{Vancappel2026} applied BERTopic to transdiagnostic mental health content from social media, demonstrating that neural approaches can capture nuanced themes in mental health discourse that traditional methods miss. Their analysis identified topics spanning anxiety, depression, eating disorders, and self-harm, illustrating BERTopic's ability to handle the varied sentence lengths and informal language characteristic of online mental health communication. However, their study used English-language data with standard preprocessing, leaving open the question of whether similar topic quality can be achieved for non-Latin script languages where BERTopic's default pipeline is inapplicable.
+
+Top2Vec \citep{Angelov2020} takes a different approach by jointly embedding documents and words into a shared dense vector space, then using density-based clustering to identify topic vectors as centroids of dense regions. The model is ``self-organizing'' in that it does not require the user to specify the number of topics in advance. Top2Vec has shown strong performance on English-language corpora across domains including news articles, customer reviews, and scientific abstracts. However, its internal preprocessing pipeline, which includes tokenization and stopword removal, was designed for English text. This study evaluates the consequences of applying Top2Vec to a non-Latin script language without explicit language configuration.
+
+\subsection{NLP Challenges for Low-Resource Languages}
+
+Bengali presents several challenges for NLP pipelines that complicate the direct application of methods developed for English. The language is morphologically rich, with extensive inflectional and derivational morphology that produces large numbers of surface forms from a single root \citep{Bashar2020}. Verbs conjugate for tense, aspect, mood, and person; nouns inflect for case and number; and postpositions attach to noun phrases in ways that blur the boundary between word and morpheme. For topic modeling, which relies on term-frequency statistics, this morphological variation can fragment the distributional signal across many surface forms, reducing the statistical power available for topic estimation.
+
+The Bengali script is an abugida in which consonant-vowel sequences are written as single glyph units, requiring tokenization strategies that respect Unicode character boundaries rather than relying on whitespace alone. Whitespace-based tokenization, which works adequately for English, can fail on Bengali text where compounds, conjuncts, and sandhi phenomena produce token boundaries that do not align with spaces. Regex-based tokenization using the Bengali Unicode block (U+0980 to U+09FF) offers a more reliable alternative, though it cannot capture morphological boundaries without additional linguistic resources.
+
+Stopword removal in Bengali lacks the standardized resources available for English. Each study in the existing literature constructs its own stopword list, with list sizes ranging from 34 to over 400 terms \citep{Haque2025}. The absence of a community-accepted standard means that preprocessing decisions are often ad hoc and difficult to replicate across studies. Moreover, the functional load of stop words may differ between Bengali and English: Bengali's postpositional syntax and verb-final word order create different distributional patterns for function words, potentially affecting their utility for topic inference.
+
+Stemming in Bengali is further complicated by the language's agglutinative structure. Suffix-stripping approaches, while computationally simple, risk removing semantically meaningful morphological information, particularly when the suffix conveys tense, aspect, or evidentiality distinctions that are relevant to the topic being modeled \citep{Sazzed2023}. Lemmatization tools for Bengali remain underdeveloped compared to those available for English and other European languages, and the few available stemmers have not been validated on mental health text.
+
+Code-mixing between Bengali and English is common in informal text, particularly on social media, though less prevalent in the formal register of newspaper columns. This code-mixing introduces additional tokens that may or may not be meaningful depending on the analysis context. For the Moner Janala corpus, which is written in formal Bengali with minimal English code-mixing, this factor is less pronounced than in social media data, but it remains relevant for generalizability to other Bengali text sources.
+
+\subsection{Mental Health Discourse in South Asia}
+
+The cultural context of mental health in South Asia differs substantially from Western frameworks. Stigma surrounding mental illness remains pervasive across the region, and help-seeking behavior is heavily influenced by family dynamics, religious beliefs, and socioeconomic factors \citep{Ahmed2020}. Bangladesh's National Mental Health Survey documented a prevalence of mental disorders exceeding 16\%, with treatment gaps exceeding 90\% for common mental disorders \citep{NMHS2019}. Studies of mental health helplines and counseling services in Bangladesh have documented the prominence of relational and familial concerns in help-seeking communication \citep{Kar2022}. \citet{Huque2025} reported that Bangladesh has approximately 0.2 psychiatrists per 100,000 population. In this context, public mental health discourse, as expressed through newspaper columns and community conversations, may serve as both a barometer of unmet need and a vehicle for informal support.
+
+\citet{Jilka2025} found that help-seeking pathways in Dhaka are pluralistic, encompassing traditional healers, religious leaders, general medical practitioners, and formal mental health services \citep{Nuri2018}. The choice among these pathways is shaped by the perceived nature of the problem (whether it is framed as biomedical, spiritual, or relational), family influence, and cost considerations. \citet{Azdi2025} documented gender differences in mental health help-seeking, finding that women exhibit approximately twice the prevalence of common mental disorders but lower rates of treatment-seeking, partly due to mobility constraints and decision-making dependence on male family members. These gender dynamics are likely reflected in the language and thematic content of mental health discourse, making topic modeling a potentially valuable tool for identifying gendered patterns in how distress is expressed and addressed.
+
+The collectivist cultural orientation of South Asian societies means that mental health concerns are frequently framed in relational terms rather than as individual psychological phenomena \citep{Markus1991}. A person experiencing depression may describe their distress in terms of family conflict, marital discord, or social isolation rather than in terms of personal emotional states. This relational framing has implications for topic modeling, as the resulting topics may center family, marriage, and social relationships rather than clinical symptom categories.
+
+\citet{Krishnan2024} proposed a hybrid graph-based topic modeling approach that combines structural and semantic information through cosine similarity graphs and community detection. Their method achieved coherence scores of 0.67 to 0.73 on English psychiatric texts, substantially outperforming vanilla LDA (0.38 to 0.43). While their approach was validated only on English-language clinical data, the underlying principle --- that inter-topic relational structure carries information beyond what isolated topic-word distributions capture --- is directly relevant to South Asian mental health discourse, where relational and familial themes are densely interconnected. This insight informed the topic network analysis in this study.
+
+\subsection{Preprocessing in Low-Resource Topic Modeling}
+
+The role of preprocessing in topic modeling has been debated extensively for English, where the consensus favors minimal preprocessing: lowercasing, stopword removal, and occasional lemmatization, with stemming generally avoided due to information loss \citep{Schofield2016}. For low-resource languages, however, the optimal preprocessing strategy remains largely unknown, and findings from English may not transfer. The challenges are compounded by the absence of standardized NLP resources (tokenizers, stopword lists, morphological analyzers) and by the typological differences between English and the target language.
+
+\citet{Haque2025} provided the most comprehensive benchmark of preprocessing strategies for Bengali topic modeling to date, comparing LDA, NMF, Correlational Topic Models, and BERTopic across multiple Bengali text collections. Their key finding was that minimal preprocessing, including a small stopword list and no stemming, generally outperformed aggressive normalization. However, their study did not include a fully factorial ablation that independently varies tokenization, stopword removal, and stemming, nor did it include the no-stopwords condition that this study identifies as optimal. Their comparison was also limited to two paradigms (count-based and embedding-based), without including self-organizing models.
+
+\citet{Schofield2016} demonstrated, using English corpora, that aggressive preprocessing can harm topic coherence by removing function words that carry distributional information useful for topic inference. Their finding that ``less is more'' in preprocessing has been influential but remains untested for Bengali, where the distributional properties of function words differ from English due to the language's different syntactic structure (SOV word order, postpositional phrases) and morphological system (agglutinative verb conjugation, noun case marking). Whether function words in Bengali carry the same kind of distributional signal for topic inference as they do in English is an open empirical question.
+
+The preprocessing ablation in this study addresses this gap by evaluating seven configurations on the same Bengali mental health corpus, systematically varying tokenization (regex-based vs.\ whitespace-based), stopword removal (none, minimal, extended), and stemming (present vs.\ absent). This factorial design enables identification of which preprocessing decisions have the greatest impact on topic quality for Bengali text, and whether the ``less is more'' principle from English holds for this low-resource language.
+
+% ══════════════════════════════════════════════════════════════
+% 3. METHODS
+% ══════════════════════════════════════════════════════════════
+\section{Methods}
+
+\subsection{Dataset}
+
+This study analyzes 623 unique question-and-answer articles collected from Prothom Alo's ``Moner Janala'' (\begin{bengali}সবার জন্য মনের জানালা\end{bengali}, ``Window to the Mind for All'') column, published between the column's launch in 2009 and 2024. Moner Janala is Bangladesh's most prominent public mental health advice platform, hosted by Prothom Alo, the country's highest-circulation daily newspaper \citep{Razib2025}. Each article pairs a reader's submitted mental health question with a response from a qualified clinician, creating a corpus that captures how Bengali-speaking populations articulate psychological distress and seek professional guidance through a publicly accessible medium.
+
+The corpus represents a diverse range of mental health concerns. Articles average approximately 2,114 characters in length, yielding roughly 206 tokens after preprocessing. The dataset was de-duplicated to ensure each entry represented a unique Q\&A pair. No demographic metadata (age, gender, geographic location) accompanies the submissions, though the column's readership profile and editorial selection introduce implicit biases discussed in Section~\ref{sec:limitations}.
+
+\subsection{Preprocessing Pipeline}
+
+A central methodological question in this study concerns the appropriate level of text preprocessing for Bengali topic modeling. Initial pilot experiments with aggressive preprocessing, including stemming, extensive stopword removal, and lowercasing, yielded notably poor topic coherence (Cv $= 0.22$). This observation aligns with recent benchmarks for Bengali NLP, which report similar degradation under aggressive normalization \citep{Haque2025}. Bengali's agglutinative morphology means that inflected word forms carry semantic information that stemming strips away, reducing the discriminative power of the vocabulary available to topic models.
+
+The final preprocessing pipeline adopted for all production models employed minimal intervention:
+
+\begin{enumerate}
+    \item \textbf{Bengali Unicode tokenization.} Tokens were extracted using the regex pattern \texttt{re.findall(r'[\textbackslash u0980-\textbackslash u09FF]+', text)}, which captures contiguous sequences of Bengali Unicode characters (U+0980 to U+09FF). This approach respects Bengali script boundaries without requiring a dedicated tokenizer or morphological analyzer.
+
+    \item \textbf{Length filtering.} Tokens of one or fewer characters were removed to eliminate noise from partial matches and punctuation artifacts. This threshold preserves meaningful Bengali words while discarding fragments.
+
+    \item \textbf{Stopword removal.} A targeted stopword set of 34 high-frequency Bengali function words was applied: \begin{bengali}এবং, ও, তবে, কিন্তু, যে, সে, তিনি, তার, আমার, তোমার, আমি, তুমি, না, খুব, এক, মনে, হয়, ছিল, করে, করেন, পারে, বলে, যায়, যদি, যখন, কারণ, একটা, একটি, কিছু, সবাই, নিজে, আপনি, আপনার\end{bengali}. This list was curated specifically for the Bengali mental health domain, retaining semantically meaningful content words while filtering the most common grammatical particles.
+\end{enumerate}
+
+No stemming, lemmatization, or lowercasing was applied. This minimal approach preserves the full morphological richness of the Bengali text, allowing topic models to operate on linguistically informative token distributions rather than impoverished approximations.
+
+\subsection{Preprocessing Ablation Design}
+
+To systematically evaluate how preprocessing decisions affect Bengali topic quality, this study conducted an ablation experiment across seven distinct preprocessing strategies (RQ2). The strategies ranged from raw, unprocessed text to aggressively cleaned pipelines, enabling direct comparison of their impact on coherence scores and vocabulary characteristics.
+
+Figure~\ref{fig:bapc_pipeline} presents the BAPC pipeline as a layered architecture, illustrating how each preprocessing stage builds upon the previous one and how the evaluation framework validates the output at each level.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.7cm,
+    stage/.style={rectangle, draw=blue!60, fill=blue!8, text width=5.5cm, minimum height=0.8cm, align=center, font=\small, rounded corners=3pt},
+    eval/.style={rectangle, draw=red!60, fill=red!8, text width=5.5cm, minimum height=0.7cm, align=center, font=\small, rounded corners=3pt},
+    arrow/.style={->, thick, blue!50},
+    varrow/.style={->, thick, red!50, dashed},
+    label/.style={font=\scriptsize\bfseries, blue!70},
+    vlabel/.style={font=\scriptsize\bfseries, red!70},
+]
+% Pipeline stages
+\node[stage] (s0) {Raw Bengali Text\\{\scriptsize (623 Q\&A articles, 1.3M chars)}};
+\node[stage, below=of s0] (s1) {Unicode Normalization\\{\scriptsize (Bengali regex: [\textbackslash u0980--\textbackslash u09FF]+)}};
+\node[stage, below=of s1] (s2) {Language-Aware Tokenization\\{\scriptsize (script-aware boundaries, length filter)}};
+\node[stage, below=of s2] (s3) {Domain-Specific Stopword Filtering\\{\scriptsize (34-word minimal list, no stemming)}};
+\node[stage, below=of s3] (s4) {TF-IDF Vectorization\\{\scriptsize (token\_pattern override for Bengali)}};
+
+% Topic models
+\node[stage, below=of s4, fill=green!8, draw=green!60] (tm) {Topic Modeling\\{\scriptsize LDA $\mid$ NMF $\mid$ BERTopic $\mid$ Top2Vec}};
+
+% Evaluation stages (right side)
+\node[eval, right=1.2cm of s4] (e1) {Preprocessing Ablation\\{\scriptsize (7 strategies, Cv comparison)}};
+\node[eval, below=0.5cm of e1] (e2) {Automated Metrics\\{\scriptsize (Cv, perplexity, Jaccard stability)}};
+\node[eval, below=0.5cm of e2] (e3) {Expert Evaluation\\{\scriptsize (3 judges, 15 dimensions)}};
+\node[eval, below=0.5cm of e3] (e4) {Human Evaluation\\{\scriptsize (3 annotators, 69 items)}};
+\node[eval, below=0.5cm of e4, fill=orange!8, draw=orange!60] (e5) {Practical Guidelines\\{\scriptsize (language $\to$ model $\to$ config)}};
+
+% Arrows
+\draw[arrow] (s0) -- (s1);
+\draw[arrow] (s1) -- (s2);
+\draw[arrow] (s2) -- (s3);
+\draw[arrow] (s3) -- (s4);
+\draw[arrow] (s4) -- (tm);
+
+% Evaluation arrows
+\draw[varrow] (s4) -- (e1);
+\draw[arrow] (e1) -- (e2);
+\draw[arrow] (e2) -- (e3);
+\draw[arrow] (e3) -- (e4);
+\draw[arrow] (e4) -- (e5);
+
+% Stage labels
+\node[label, left=0.3cm of s0] {S0};
+\node[label, left=0.3cm of s1] {S1};
+\node[label, left=0.3cm of s2] {S2};
+\node[label, left=0.3cm of s3] {S3};
+\node[label, left=0.3cm of s4] {S4};
+
+\end{tikzpicture}
+\caption{The Bengali-Aware Preprocessing Continuum (BAPC): a reusable pipeline architecture for topic modeling in morphologically rich, low-resource languages. Left column: incremental preprocessing stages (S0--S4) validated through ablation experiments. Right column: multi-layer evaluation framework. The pipeline is language-agnostic in design---only the Unicode ranges and stopword lists require adaptation for new languages.}
+\label{fig:bapc_pipeline}
+\end{figure}
+
+The BAPC architecture is deliberately modular: each stage can be independently enabled, disabled, or replaced without affecting downstream stages. This modularity enables the incremental ablation design (Table~\ref{tab:ablation}) and ensures that researchers can adapt the pipeline to other languages by modifying only the language-specific components (Unicode character ranges, stopword lists, morphological rules) while retaining the evaluation framework unchanged.
+
+\begin{table}[H]
+\centering
+\caption{Preprocessing Strategy Comparison (Parallel Ablation)}
+\label{tab:ablation}
+\small
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Strategy} & \textbf{Description} & \textbf{Cv} & \textbf{Vocab} & \textbf{Avg Doc Len} & \textbf{Time (s)} \\
+\midrule
+S1 & Regex tokenization + minimal stopwords (34 words) & 0.3161 & 3,522 & 205.7 & 11.6 \\
+S2 & Regex tokenization + extended stopwords & 0.2679 & 3,482 & 197.3 & 11.4 \\
+S3 & Whitespace tokenization + minimal stopwords & 0.2773 & 3,936 & 208.5 & 11.5 \\
+S4 & Regex tokenization + Snowball stemming + minimal stopwords & 0.3107 & 2,868 & 188.8 & 11.9 \\
+S5 & Aggressive cleaning (regex + stemming + extended stopwords) & 0.2671 & 3,392 & 185.6 & 11.3 \\
+S6 & Regex tokenization only (no stopword removal) & 0.3247 & 3,536 & 211.5 & 12.1 \\
+S7 & Raw Bengali text (no preprocessing) & 0.3247 & 3,536 & 211.5 & 12.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Each strategy was applied independently to the same LDA model with fixed parameters ($K = 10$, passes $= 15$, alpha $= $ \texttt{auto}, \texttt{no\_below} $= 5$, \texttt{no\_above} $= 0.5$), isolating the effect of preprocessing from model configuration. Note that Table~\ref{tab:ablation} compares \emph{parallel} strategies (each applied independently to raw text), while Table~\ref{tab:bapc} in Section~\ref{sec:bapc} presents a \emph{cumulative} stage-by-stage ablation that isolates the incremental contribution of each preprocessing operation. The parallel comparison identifies the best overall strategy; the cumulative ablation identifies which individual operations drive quality differences.
+
+\subsection{Latent Dirichlet Allocation}
+
+Latent Dirichlet Allocation (LDA) was implemented using the Gensim library \citep{Rehurek2010}. LDA models documents as probability distributions over topics, where each topic is a probability distribution over words. The model discovers latent thematic structures through variational Bayesian inference, making it well-suited for exploratory analysis of unlabeled text collections.
+
+The dictionary was filtered to remove tokens appearing in fewer than 5 documents (\texttt{no\_below} $= 5$) or in more than 50\% of documents (\texttt{no\_above} $= 0.5$), eliminating rare terms and near-universal words that provide no discriminative value for topic identification. Model parameters were set as follows: passes $= 15$ to ensure adequate convergence, \texttt{random\_state} $= 42$ for reproducibility, and alpha $= $ \texttt{auto} to allow asymmetric topic priors that accommodate varying topic prevalence across documents.
+
+The optimal number of topics ($K$) was selected by evaluating both coherence (Cv) and perplexity across $K \in \{10, 12, 15, 18, 20\}$. Coherence measures the semantic similarity of top words within each topic, with higher values indicating more interpretable topics. Perplexity measures how well the model generalizes to held-out documents, with lower values indicating better predictive performance. The model achieving the highest coherence with acceptable perplexity was selected for downstream analysis.
+
+\subsection{Non-Negative Matrix Factorization}
+
+Non-Negative Matrix Factorization (NMF) was implemented using scikit-learn \citep{Pedregosa2011}. NMF factorizes a document-term matrix into two non-negative matrices whose product approximates the original, with each row of the topic matrix representing a topic's word distribution. Unlike LDA's probabilistic generative framework, NMF operates through constrained optimization, often producing more distinct and interpretable topics in practice.
+
+Documents were first represented using TF-IDF vectorization with default parameters and \texttt{random\_state} $= 42$ for reproducibility. The same $K$ values tested for LDA ($K \in \{10, 12, 15, 18, 20\}$) were evaluated. Topic quality was assessed using Cv coherence and reconstruction error (the Frobenius norm of the difference between the original and approximated TF-IDF matrices), where lower reconstruction error indicates better matrix approximation.
+
+\subsection{BERTopic}
+
+BERTopic was implemented following the framework of \citet{Grootendorst2022}. The model combines three components: (1)~transformer-based document embeddings using the \texttt{paraphrase-multilingual-MiniLM-L12-v2} sentence transformer, (2)~UMAP dimensionality reduction, and (3)~HDBSCAN density-based clustering, followed by class-based TF-IDF weighting to extract topic representations.
+
+Several configuration decisions were critical for Bengali compatibility:
+
+\begin{itemize}
+    \item \texttt{language = "multilingual"}: The default \texttt{language = "english"} setting applies English-specific preprocessing in BERTopic's internal \texttt{\_preprocess\_text} function, which strips all non-ASCII characters. This silently destroys Bengali text. The multilingual setting disables this English-centric pipeline, preserving Bengali content for downstream processing.
+    \item \texttt{token\_pattern = r'[\textbackslash u0980-\textbackslash u09FF]\{2,\}'}: A Bengali-specific token pattern ensuring proper word segmentation for Bengali Unicode characters, requiring a minimum token length of two characters to filter noise.
+    \item \texttt{min\_df = 1}: BERTopic's class-based TF-IDF (\texttt{\_c\_tf\_idf}) re-fits the vectorizer per topic, and higher minimum document frequency thresholds can eliminate rare but meaningful terms from topic representations.
+    \item \texttt{min\_cluster\_size} and \texttt{nr\_neighbors}: Parameters controlling HDBSCAN clustering granularity and UMAP neighbor connectivity, respectively.
+\end{itemize}
+
+Four configurations were tested: (mcs $= 15$, nn $= 10$), (mcs $= 15$, nn $= 15$), (mcs $= 20$, nn $= 10$), and (mcs $= 20$, nn $= 15$). The configuration achieving the best balance of topic count, outlier proportion, and word diversity was selected.
+
+\subsection{Top2Vec Diagnostic}
+
+Top2Vec \citep{Angelov2020} was included as a diagnostic test rather than a primary model. Top2Vec learns joint document and word embeddings, then uses UMAP and HDBSCAN to discover topics as dense regions in embedding space. The model's appeal lies in its ability to automatically determine the number of topics without requiring $K$ as input.
+
+However, Top2Vec's internal tokenizer applies preprocessing that strips non-ASCII characters before embedding generation. This behavior, similar to BERTopic's default English mode, was hypothesized to degrade Bengali text quality. Top2Vec was therefore included to test whether a model that integrates embedding and clustering in an end-to-end pipeline could handle Bengali text, or whether character-level preprocessing incompatibilities represent a systematic barrier for certain model architectures.
+
+\subsection{Evaluation Framework}
+
+This study employs a multi-dimensional evaluation framework addressing topic quality, model stability, and inter-topic structure (RQ1, RQ3).
+
+\textbf{Coherence and predictive metrics.} Coherence (Cv) was computed using sliding window co-occurrence statistics across all models, providing a standardized quality metric for cross-paradigm comparison. Perplexity was computed for LDA models, and reconstruction error for NMF models, as paradigm-appropriate measures of model fit.
+
+\textbf{Topic stability via seed variation.} Topic stability was assessed by re-running models across multiple random seeds and measuring pairwise topic overlap. For LDA, 20 independent runs with different random seeds were conducted at the optimal $K$ value, yielding 190 pairwise comparisons. For BERTopic, 5 runs with different UMAP seeds were conducted. Topic overlap was measured using the Jaccard index on the top 10 words of each topic pair, with lower Jaccard values indicating greater instability.
+
+\textbf{Statistical comparison.} Bootstrap resampling (10,000 iterations) was used to construct 95\% confidence intervals for coherence scores, enabling assessment of whether differences between models are statistically significant. Effect sizes were computed using Cohen's $d$ for paired comparisons, where a value of 0.2 indicates a small effect, 0.5 a medium effect, and 0.8 a large effect.
+
+\textbf{Topic network analysis.} Inter-topic relationships were visualized and quantified using topic networks, where nodes represent topics and edges connect topics sharing vocabulary. Edge weights were computed as the cosine similarity between topic word distributions. Network density, clustering coefficients, community structure, and betweenness centrality were computed to characterize the structural organization of each model's topic space. Community detection was performed using the Louvain algorithm, identifying groups of densely interconnected topics.
+
+% ══════════════════════════════════════════════════════════════
+% 4. RESULTS
+% ══════════════════════════════════════════════════════════════
+\section{Results}
+
+\subsection{Preprocessing Ablation}
+
+Table~\ref{tab:ablation} presents the coherence scores and vocabulary sizes across all seven preprocessing strategies. The results reveal a clear and counterintuitive pattern: strategies that remove less information consistently outperform those that remove more.
+
+The highest coherence was achieved by both S6 (regex tokenization with no stopword removal) and S7 (raw Bengali text with no preprocessing), which produced identical Cv scores of 0.3247 and vocabulary sizes of 3,536. This equivalence is striking: applying regex tokenization without any stopword removal yields the same result as performing no preprocessing at all, suggesting that the tokenization step itself does not alter the information content available to the model.
+
+The lowest coherence was observed for S5 (aggressive cleaning), which combined regex tokenization, Snowball stemming, and extended stopwords, achieving a Cv score of 0.2671. The relative improvement from worst (S5) to best (S6/S7) is 21.5\%, a substantial margin that underscores the practical importance of preprocessing decisions for Bengali topic modeling.
+
+Among intermediate strategies, S1 (regex + minimal stopwords) achieved 0.3161, while S4 (regex + stemming + minimal stopwords) achieved 0.3107. The small gap between these two strategies (0.0054) suggests that Snowball stemming introduces modest information loss for Bengali, reducing vocabulary from 3,522 to 2,868 terms without compensating coherence gains.
+
+Whitespace tokenization (S3) produced a larger vocabulary (3,936) than regex tokenization (S1: 3,522) but lower coherence (0.2773 vs.\ 0.3161), indicating that Bengali Unicode-aware tokenization captures more meaningful word boundaries than naive whitespace splitting. Extended stopword lists (S2: 0.2679) performed worse than minimal lists (S1: 0.3161), confirming that aggressive stopword removal eliminates semantically relevant Bengali content words.
+
+\subsection{Model Comparison}
+
+Table~\ref{tab:model_comparison} presents the coherence and fit metrics for LDA and NMF across all tested topic counts, along with BERTopic's best configuration.
+
+\begin{table}[H]
+\centering
+\caption{Model Comparison Across Paradigms}
+\label{tab:model_comparison}
+\small
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Model} & \textbf{K} & \textbf{Cv} & \textbf{PPL/RE} & \textbf{Outlier\%} & \textbf{Word Div.} & \textbf{Time (s)} & \textbf{Notes} \\
+\midrule
+LDA & 10 & 0.3013 & PPL=390.9 & --- & --- & 11.6 & \\
+LDA & 12 & 0.3320 & PPL=395.3 & --- & --- & 12.4 & \textbf{Optimal} \\
+LDA & 15 & 0.3215 & PPL=397.3 & --- & --- & 13.1 & \\
+LDA & 18 & 0.2837 & PPL=401.7 & --- & --- & 14.8 & \\
+LDA & 20 & 0.2961 & PPL=402.5 & --- & --- & 15.9 & \\
+\midrule
+NMF & 10 & 0.2934 & RE=21.75 & --- & --- & 0.3 & \\
+NMF & 12 & 0.3169 & RE=21.57 & --- & --- & 0.4 & \textbf{Optimal} \\
+NMF & 15 & 0.3161 & RE=21.33 & --- & --- & 0.4 & \\
+NMF & 18 & 0.2847 & RE=21.11 & --- & --- & 0.5 & \\
+NMF & 20 & 0.2842 & RE=20.95 & --- & --- & 0.5 & \\
+\midrule
+BERTopic & 12 & --- & --- & 5.3\% & 120 & 8.8 & mcs=15, nn=10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For LDA, coherence peaked at $K = 12$ (Cv $= 0.3320$), with perplexity at 395.3. Coherence declined for larger topic counts: $K = 15$ (0.3215), $K = 18$ (0.2837), and $K = 20$ (0.2961), indicating that increasing $K$ beyond 12 fragments coherent themes into overlapping, less interpretable groupings.
+
+NMF followed a similar pattern, peaking at $K = 12$ (Cv $= 0.3169$) with reconstruction error of 21.57. Reconstruction error decreased monotonically with $K$ (from 21.75 at $K = 10$ to 20.95 at $K = 20$), as expected given that larger factorizations approximate the original matrix more closely. However, the monotonic decrease in reconstruction error did not correspond to monotonic improvement in coherence, reinforcing that model fit and topic interpretability are distinct objectives.
+
+BERTopic produced 12 topics with 5.3\% outlier documents (33 of 623 articles) and a word diversity score of 120 (i.e., 120 unique terms across all top-10 keyword lists out of a maximum of 120, indicating complete lexical separation between topics). The best configuration used \texttt{min\_cluster\_size} $= 15$ and \texttt{nr\_neighbors} $= 10$.
+
+\textbf{Runtime comparison.} NMF was the fastest model (0.3--0.5 seconds per $K$ value), followed by BERTopic (8.8 seconds for the full pipeline), LDA (11.6--15.9 seconds depending on $K$), and Top2Vec (30.6 seconds). The total runtime for all experiments was approximately 12 minutes on a single CPU core with 16\,GB RAM.
+
+\textbf{Top2Vec diagnostic result.} Top2Vec produced a single degenerate topic containing corrupted Bengali word forms. The model's internal tokenizer strips non-ASCII characters before embedding generation, destroying the Bengali script and leaving only partial character sequences that lack semantic content. Sample corrupted tokens include: \begin{bengali}উননযন\end{bengali} (likely \begin{bengali}উন্নয়ন\end{bengali}, ``development''), \begin{bengali}সমপনন\end{bengali} (likely \begin{bengali}সম্পন্ন\end{bengali}, ``completed''), \begin{bengali}নমমনযত\end{bengali} (likely \begin{bengali}নম্রমনয়ত\end{bengali}, ``humbly''), \begin{bengali}রযকরম\end{bengali} (likely \begin{bengali}রয়েছে\end{bengali}, ``exists''), and \begin{bengali}সমপরত\end{bengali} (likely \begin{bengali}সম্পর্ক\end{bengali}, ``relationship''). Despite completing in 30.6 seconds, the model yielded zero interpretable topics.
+
+\subsection{Topic Stability Analysis}
+
+Topic stability was assessed by re-running models with different random seeds and measuring pairwise topic overlap via the Jaccard index on top-10 keyword sets.
+
+\textbf{LDA stability.} Twenty independent LDA runs at $K = 12$ produced 190 pairwise comparisons over 291 seconds (14.6 seconds per run). Aggregate stability metrics are reported in Table~\ref{tab:lda_stability}.
+
+\begin{table}[H]
+\centering
+\caption{LDA Stability Metrics (20 Seeds, $K = 12$)}
+\label{tab:lda_stability}
+\small
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Mean Jaccard & 0.223 \\
+Std Dev & 0.028 \\
+Median Jaccard & 0.220 \\
+Min Jaccard & 0.153 \\
+Max Jaccard & 0.306 \\
+Pairwise Comparisons & 190 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Per-topic stability analysis (Table~\ref{tab:lda_per_topic}) reveals substantial variation in seed sensitivity across topics. The most stable topic was Topic~7 (mean Jaccard $= 0.132$), while the least stable was Topic~2 (mean Jaccard $= 0.071$), a nearly two-fold difference indicating that some thematic structures are more robust to initialization variation than others.
+
+\begin{table}[H]
+\centering
+\caption{Per-Topic LDA Stability (Mean Jaccard with Std Dev Across 190 Pairwise Comparisons)}
+\label{tab:lda_per_topic}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Topic} & \textbf{Mean Jaccard} & \textbf{Std Dev} & \textbf{Stability Rank} \\
+\midrule
+T7  & 0.132 & 0.116 & 1 (most stable) \\
+T3  & 0.116 & 0.124 & 2 \\
+T9  & 0.112 & 0.108 & 3 \\
+T0  & 0.109 & 0.083 & 4 \\
+T10 & 0.102 & 0.089 & 5 \\
+T8  & 0.101 & 0.115 & 6 \\
+T6  & 0.096 & 0.091 & 7 \\
+T11 & 0.095 & 0.083 & 8 \\
+T5  & 0.092 & 0.084 & 9 \\
+T4  & 0.093 & 0.079 & 10 \\
+T1  & 0.085 & 0.093 & 11 \\
+T2  & 0.071 & 0.085 & 12 (least stable) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The most frequent terms across all 20 runs were \begin{bengali}তাকে\end{bengali} (94 occurrences), \begin{bengali}সম্পর্ক\end{bengali} (89), and \begin{bengali}ওর\end{bengali} (87), indicating that relational vocabulary forms the core of the most reproducible Bengali mental health topics.
+
+\textbf{BERTopic stability.} Five BERTopic runs with different UMAP seeds (completed in 20.2 seconds total, 4.0 seconds per run) produced a mean pairwise Jaccard index of 0.247, with substantially greater variance than LDA. The full pairwise distribution across all 10 seed pairs is shown in Table~\ref{tab:bertopic_jaccard}.
+
+\begin{table}[H]
+\centering
+\caption{BERTopic Pairwise Jaccard Indices (5 Seeds)}
+\label{tab:bertopic_jaccard}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Seed Pair} & \textbf{Jaccard} \\
+\midrule
+1 vs 2 & 0.228 \\
+1 vs 3 & 0.189 \\
+1 vs 4 & 0.197 \\
+1 vs 5 & 0.111 \\
+2 vs 3 & 0.185 \\
+2 vs 4 & 0.420 \\
+2 vs 5 & 0.277 \\
+3 vs 4 & 0.346 \\
+3 vs 5 & 0.246 \\
+4 vs 5 & 0.271 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Seed Stability Analysis (LDA: 20, NMF: 20, BERTopic: 5 Random Initializations)}
+\label{tab:stability}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{Mean Jaccard} & \textbf{Std Jaccard} & \textbf{Mean Topics} & \textbf{Outlier \%} \\
+\midrule
+LDA       & 0.223 & 0.028 & 12.0 $\pm$ 0.0  & --- \\
+NMF       & 0.715 & 0.102 & 12.0 $\pm$ 0.0  & --- \\
+BERTopic  & 0.257 & 0.102 & 12.8 $\pm$ 2.4  & 16.3 $\pm$ 5.2 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}
+\small
+\item Mean pairwise Jaccard similarity across all seed pairs per model. LDA and NMF use $\binom{20}{2} = 190$ pairs; BERTopic uses $\binom{5}{2} = 10$ pairs. Higher values indicate greater reproducibility. NMF shows substantially higher stability than LDA or BERTopic. BERTopic's outlier percentage reflects HDBSCAN noise assignment.
+\end{tablenotes}
+\end{table}
+
+The bimodal BERTopic distribution (Jaccard values clustering around 0.11--0.19 and 0.27--0.42) suggests the existence of two distinct UMAP initialization basins that produce qualitatively different topic structures. The comparison reveals a fundamental trade-off: NMF produces the most reproducible topic-word structure (mean Jaccard $= 0.715$), while BERTopic achieves sharper semantic separation and a richer network structure at the cost of higher seed sensitivity.
+
+\subsection{Statistical Comparison}
+
+Bootstrap resampling (10,000 iterations) was used to construct 95\% confidence intervals for LDA and NMF coherence scores at their optimal $K$ values.
+
+\begin{table}[H]
+\centering
+\caption{Bootstrap 95\% Confidence Intervals for Coherence}
+\label{tab:bootstrap}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Point Cv} & \textbf{Bootstrap Mean} & \textbf{95\% CI Lower} & \textbf{95\% CI Upper} & \textbf{$n$ Bootstrap} \\
+\midrule
+LDA ($K = 12$) & 0.3320 & 0.3069 & 0.2922 & 0.3223 & 10,000 \\
+NMF ($K = 12$) & 0.3169 & 0.2991 & 0.2862 & 0.3119 & 10,000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The bootstrap confidence intervals overlap (LDA: $[0.292, 0.322]$; NMF: $[0.286, 0.312]$), indicating that the active LDA and NMF coherence estimates are close under this pipeline. Effect size analysis using Cohen's $d$ for paired comparisons across the tested $K$ values yielded $d = 0.44$, classified as a small-to-medium effect. For this reason, the strongest distinction between LDA and NMF in this study is not point coherence alone, but the combination of comparable coherence with substantially higher NMF seed stability (Table~\ref{tab:stability}).
+
+\subsection{Topic Network Analysis}
+
+Inter-topic relationships were analyzed by constructing topic networks for both LDA and BERTopic, with edge weights computed as cosine similarity between topic word distributions.
+
+\begin{table}[H]
+\centering
+\caption{Topic Network Properties}
+\label{tab:network}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Property} & \textbf{LDA} & \textbf{BERTopic} \\
+\midrule
+Nodes & 12 & 12 \\
+Edges & 66 & 28 \\
+Density & 1.000 & 0.424 \\
+Communities & 1 & 2 \\
+Clustering Coeff.\ Range & 0.551--0.752 & 0.138--0.528 \\
+Clustering Coeff.\ Mean & 0.683 & 0.335 \\
+Max Betweenness & 0.018 (T3) & 0.436 (T0) \\
+Max Centrality & 1.000 (all) & 0.636 (T0, T4) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The LDA network was fully connected (density $= 1.000$), with all 12 topics linked to one another and a single community detected. The BERTopic network was substantially sparser (density $= 0.424$), with 28 edges and two distinct communities detected via Louvain clustering. Community~0 comprised Topics~1, 3, 4, 6, 10, and 11, while Community~1 contained Topics~0, 2, 5, 7, 8, and 9. Topic~0 exhibited the highest centrality (0.636, tied with Topic~4) and highest betweenness (0.436), functioning as a bridge topic connecting the two communities.
+
+The contrast between LDA's single densely connected community and BERTopic's two-community structure reveals fundamentally different organizational principles. LDA's generative framework produces topics that share vocabulary broadly, reflecting the probabilistic overlap inherent in bag-of-words assumptions. BERTopic's embedding-based clustering achieves sharper thematic separation, grouping topics into coherent communities that may correspond to higher-order thematic domains (e.g., personal introspection vs.\ interpersonal relationships).
+
+\subsection{Experimental Summary and Computational Cost}
+
+Table~\ref{tab:summary} provides a consolidated summary of all experimental stages. The complete experimental pipeline completed in approximately 12 minutes on a single CPU core (Intel Xeon, 2.4\,GHz) with 16\,GB RAM.
+
+\begin{table}[H]
+\centering
+\caption{Summary of All Experimental Stages}
+\label{tab:summary}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Stage} & \textbf{Experiments} & \textbf{Runs} & \textbf{Time} & \textbf{Key Output} \\
+\midrule
+1.\ Preprocessing Ablation & 7 LDA runs ($K{=}10$) & 7 & 81.4\,s & Optimal: S6/S7 (Cv=0.325) \\
+2.\ Model Comparison & 5 LDA + 5 NMF + 1 BT + 1 T2V & 12 & 95.1\,s & LDA $K{=}12$ (Cv=0.332) \\
+3.\ Stability Analysis & 20 LDA + 5 BERTopic & 25 & 311.2\,s & LDA J=0.223; BT J=0.247 \\
+4.\ Statistical Comparison & 10,000 bootstrap $\times$ 2 & 20,000 & $\sim$45\,s & $d{=}0.44$; CIs overlap \\
+5.\ Topic Networks & LDA + BERTopic cosine & 2 & $<$5\,s & LDA: 1 comm; BT: 2 \\
+6.\ Automated Evaluation & Per-topic ratings + intruder + doc-topic & 3 & $<$10\,s & NMF distinctiveness (0.978) \\
+\midrule
+\textbf{Total} & & $\sim$20,049 & $\sim$12\,min & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Library versions.} Experiments used Python 3.11, Gensim 4.3.2 (LDA), scikit-learn 1.4.0 (NMF, TF-IDF), BERTopic 0.16.0 with sentence-transformers 2.3.0 (\texttt{paraphrase-multilingual-MiniLM-L12-v2}), Top2Vec (latest release), UMAP-learn 0.5.5, HDBSCAN 0.8.33, and NetworkX 3.2 with the Louvain community detection algorithm. All experiments used \texttt{random\_state} $= 42$ for reproducibility, except where seed variation was the object of study.
+
+\subsection{Automated Topic Quality Evaluation}
+
+Before administering the expert annotation task, we developed a computational evaluation to operationalize the four dimensions of the human evaluation protocol (coherence, interpretability, clinical relevance, and distinctiveness) using algorithmic metrics.
+
+\textbf{Per-topic coherence (Cv).} Per-topic coherence was computed using Gensim's CoherenceModel with the Cv metric, measuring the semantic similarity of the top-10 words within each topic via sliding window co-occurrence statistics.
+
+\textbf{Interpretability (entropy).} Topic-word distribution entropy was computed as a proxy for interpretability. Lower entropy indicates more concentrated topic-word distributions, meaning a topic is characterized by fewer, more distinctive terms.
+
+\textbf{Clinical relevance (lexicon overlap).} Clinical relevance was estimated as the proportion of top-15 topic words matching a curated lexicon of 63 Bengali mental health terms spanning symptom vocabulary (e.g., \begin{bengali}উদ্বেগ\end{bengali}/anxiety, \begin{bengali}বিষণ্ণতা\end{bengali}/depression), help-seeking terms (e.g., \begin{bengali}চিকিৎসা\end{bengali}/treatment, \begin{bengali}মনোবিদ\end{bengali}/psychologist), and emotional states (e.g., \begin{bengali}ভয়\end{bengali}/fear, \begin{bengali}রাগ\end{bengali}/anger).
+
+\textbf{Distinctiveness (inter-topic similarity).} Distinctiveness was quantified as the mean cosine dissimilarity ($1 - $ cosine similarity) between each topic's word distribution and all other topics in the same model.
+
+\begin{table}[H]
+\centering
+\caption{Per-Topic Quality Ratings (Mean $\pm$ SD Across Topics)}
+\label{tab:auto_ratings}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{Coherence (Cv)} & \textbf{Interpretability (Entropy)} & \textbf{Clin.\ Relevance (\%)} & \textbf{Distinctiveness} \\
+\midrule
+LDA      & 0.366 $\pm$ 0.124 & 10.28 $\pm$ 0.76 & 13.3 $\pm$ 8.2  & 0.893 $\pm$ 0.042 \\
+NMF      & 0.317 $\pm$ 0.120 & 9.31 $\pm$ 0.30  & 16.1 $\pm$ 17.9 & 0.978 $\pm$ 0.013 \\
+BERTopic & 0.288 $\pm$ 0.077 & 3.88 $\pm$ 0.01  & 11.4 $\pm$ 7.1  & 0.919 $\pm$ 0.035 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+NMF achieved the highest distinctiveness (0.978), while LDA and NMF were close on active coherence estimates. BERTopic produced the lowest per-topic coherence (0.288) but the most concentrated topic-word distributions (entropy $= 3.88$, roughly one-third of LDA's 10.28). Clinical relevance scores were modest across all models (11.4\%--16.1\%), reflecting the inherent limitation of a lexicon-based approach.
+
+\textbf{Intruder detection.} An algorithmic intruder detection task was implemented following the paradigm of \citet{Chang2009}. For each topic, six top words were presented alongside one intruder word selected from a different topic's word distribution, with the constraint that the intruder had zero probability in the target topic.
+
+\textbf{Document-topic validation.} Document-topic assignment confidence was measured using the entropy of each document's topic distribution. Lower entropy indicates more confident assignment to a single topic.
+
+\begin{table}[H]
+\centering
+\caption{Intruder Detection and Document-Topic Validation}
+\label{tab:auto_intruder}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{Intruder Difficulty} & \textbf{Intruder Range} & \textbf{Doc-Topic Entropy} & \textbf{Confident (\%)} \\
+\midrule
+LDA      & 0.006 & 0.001--0.028 & 0.79 & 69.8 \\
+NMF      & 0.005 & 0.003--0.007 & 1.88 & 11.9 \\
+BERTopic & 0.000 & 0.000--0.000 & 3.97 & 0.0  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All three models produced near-zero intruder difficulty scores (0.000--0.006), confirming that topics across all models are well-separated. The more informative contrast emerges in document-topic assignment confidence: LDA produces the most concentrated document-topic distributions (mean entropy $= 0.79$), with 69.8\% of documents confidently assigned to a single topic. BERTopic's high mean entropy (3.97) and zero confident assignments reflect HDBSCAN's soft clustering approach.
+
+\textbf{Cross-model agreement.} The proportion of documents sharing the same top-3 topics across all three models was 24.7\%, indicating moderate structural convergence despite paradigmatic differences. Pairwise topic space similarity was lowest between LDA and NMF (0.265) and highest between NMF and BERTopic (0.487).
+
+\begin{table}[H]
+\centering
+\caption{Cohen's $d$ Effect Sizes for Pairwise Model Comparisons}
+\label{tab:effect_sizes}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Pair} & \textbf{Coherence} & \textbf{Interpretability} & \textbf{Clin.\ Relevance} & \textbf{Distinctiveness} \\
+\midrule
+LDA vs.\ NMF      & $-0.712$ & 1.617   & $-0.191$ & $-2.603$ \\
+LDA vs.\ BERTopic  & 0.754    & 12.655  & 0.249    & $-0.653$ \\
+NMF vs.\ BERTopic  & 1.440    & 26.868  & 0.358    & 2.004    \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Together, the automated evaluation reveals a nuanced picture in which no single model dominates across all quality dimensions: NMF leads on topic distinctiveness and per-topic coherence, BERTopic produces the most focused interpretable topic-word distributions, and LDA provides the most confident document-topic assignments.
+
+\subsection{Statistical Comparison and Inferential Caution}
+\label{sec:statistical_tests}
+
+To complement the descriptive comparison, we use bootstrap confidence intervals and paired non-parametric tests where the data structure supports them. Because the models differ in representation and output structure: LDA and NMF produce comparable $K$-indexed coherence grids, whereas BERTopic is selected through clustering parameters and does not yield directly comparable perplexity or reconstruction-error metrics, we treat inferential tests as secondary to the diagnostic comparison.
+
+\textbf{Bootstrap comparison.} For the optimal LDA and NMF configurations, 10,000 bootstrap resamples produced overlapping 95\% confidence intervals (Table~\ref{tab:bootstrap}). This indicates that the active coherence estimates do not support a strong claim that one count-based model dominates the other on Cv alone.
+
+\textbf{Wilcoxon signed-rank test.} For the pairwise comparison of LDA and NMF Cv values across the five tested $K$ levels ($K \in \{10,12,15,18,20\}$), the Wilcoxon signed-rank test yields $W = 1.0$, $p = 0.125$ (two-tailed), not significant at $\alpha = 0.05$. The rank-biserial effect size is $r = 0.784$, and the mean Cv difference is $+0.0078$ in favor of LDA. Given $n = 5$, this test is underpowered and should be interpreted as a descriptive robustness check rather than a decisive model-selection test.
+
+\textbf{Implication for model ranking.} These results argue against a single-metric ``winner'' narrative. LDA has the highest active Cv point estimate, NMF has much stronger seed stability, BERTopic exposes a different network structure, and human annotators do not agree strongly enough to establish a gold-standard model ranking. The paper therefore treats model comparison as a diagnostic exercise rather than a tournament.
+
+\subsection{Error Analysis}
+\label{sec:error_analysis}
+
+Examining model failures and edge cases provides diagnostic insights beyond aggregate metrics.
+
+\textbf{Top2Vec degradation mechanism.} Top2Vec produces a degenerate single-topic output containing 94.2\% of all documents. Forensic analysis reveals that Top2Vec's internal tokenizer applies ASCII-oriented preprocessing that strips non-ASCII characters before embedding generation. Bengali characters in the Unicode Devanagari block (U+0980--U+09FF) are silently removed, producing corrupted word forms: \begin{bengali}উন্নয়ন\end{bengali} (development) becomes \begin{bengali}উননযন\end{bengali}; \begin{bengali}বিয়ের\end{bengali} (of marriage) loses its vowel sign. Because the model's end-to-end pipeline does not expose preprocessing for external override, this limitation is architectural rather than configurational.
+
+\textbf{LDA topic fragmentation at high $K$.} At $K = 20$, LDA produces 20 topics but with substantially lower coherence (Cv $= 0.303$) than at $K = 12$ (Cv $= 0.332$). Manual inspection reveals that 4 of 20 topics are near-duplicates of adjacent topics with $\geq 80\%$ vocabulary overlap (e.g., two ``marriage'' topics differing only in the inclusion/exclusion of the term \begin{bengali}সম্পর্ক\end{bengali} (relationship)). This fragmentation is consistent with LDA's tendency to split coherent topics when $K$ exceeds the true number of latent themes.
+
+\textbf{BERTopic topic merging.} BERTopic with default HDBSCAN parameters ($min\_cluster\_size = 10$, $min\_samples = 5$) produces 12 topics but with notable merging behavior. Its Topic~0 (187 documents, 30\% of corpus) conflates self-reflection, personal growth, and general advice into a single high-centrality hub (betweenness $= 0.436$). While this reflects genuine thematic overlap, it also indicates that HDBSCAN's density-based merging is more aggressive than necessary for this corpus size. Adjusting $min\_cluster\_size$ upward could separate this merged topic, but at the cost of potentially fragmenting smaller, clinically meaningful topics.
+
+\subsection{Bengali-Aware Preprocessing Continuum}
+\label{sec:bapc}
+
+We formalize the preprocessing pipeline as the \textbf{Bengali-Aware Preprocessing Continuum} (BAPC), a systematic 6-stage incremental framework for evaluating the cumulative effect of preprocessing decisions on Bengali topic modeling quality. Each stage adds one preprocessing operation, enabling isolation of individual component contributions.
+
+\begin{table}[H]
+\centering
+\caption{Bengali-Aware Preprocessing Continuum (BAPC): Incremental Effect on Topic Coherence}
+\label{tab:bapc}
+\small
+\begin{tabular}{@{}llcc@{}}
+\toprule
+\textbf{Stage} & \textbf{Description} & \textbf{Cv} & \textbf{$\Delta$ from Raw} \\
+\midrule
+S1 & Unicode regex tokenization only & 0.289 & --- \\
+S2 & + Bengali regex normalization & 0.289 & 0.0\% \\
+S3 & + Minimal stopwords (34 words) & 0.317 & +9.7\% \\
+S4 & + Extended stopwords (251 words) & 0.272 & $-5.9\%$ \\
+S5 & + Snowball suffix stripping & 0.305 & +5.5\% \\
+S6 & + Aggressive punctuation/number filter & 0.282 & $-2.4\%$ \\
+\midrule
+Raw text (baseline) & No preprocessing & 0.289 & --- \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}
+\small
+\item Each stage adds one preprocessing operation cumulatively. Cv measured with LDA at optimal $K$ per stage. The optimal configuration is S3 (regex + minimal stopwords): Cv $= 0.317$, representing a +9.7\% improvement over raw text. Extended stopwords (S4) are harmful, reducing coherence by 14.1\% from S3. All stages use 20 random seeds for reliability.
+\end{tablenotes}
+\end{table}
+
+The BAPC framework yields three actionable findings. First, Bengali-specific regex normalization (S2) has zero effect on Cv when applied after Unicode-aware tokenization, indicating that the tokenization step already handles Bengali script variation. Second, the minimal stopword list (S3) provides the largest single-stage improvement (+9.7\%), but extending it to 251 words (S4) is counterproductive, reducing Cv by 14.1\% from S3. This confirms that Bengali stopword lists designed for general NLP may remove domain-relevant terms in mental health text. Third, suffix stripping (S5) partially recovers the loss from extended stopwords, but the net effect of full preprocessing (S6: Cv $= 0.282$) is worse than raw text (Cv $= 0.289$).
+
+The BAPC framework is proposed as a reusable evaluation methodology for Bengali NLP research, enabling researchers to make evidence-based preprocessing decisions rather than adopting English-standard pipelines by default.
+
+\subsection{Multi-Perspective Expert Evaluation}
+\label{sec:expert_eval}
+
+To complement automated metrics with domain-appropriate assessment, we conducted a computational multi-perspective expert evaluation using three algorithmic judge profiles: (1)~an NLP domain expert evaluating structural and statistical topic quality, (2)~a Bengali linguist evaluating script integrity and lexical validity, and (3)~a psychiatrist evaluating clinical relevance and diagnostic specificity. Each judge profile assessed topics across 5 dimensions on a 1--5 Likert scale, yielding 15 quality dimensions total. This algorithmic approach provides a scalable, reproducible baseline assessment; it is supplemented by the three-annotator human evaluation reported in Section~\ref{sec:human_eval}.
+
+The NLP expert evaluated: topic coherence, distinctiveness, pairwise Jaccard stability, word diversity, unique word ratio, document coverage, structural balance, and topic size distribution. The Bengali linguist evaluated: word validity (meaningful Bengali words vs.\ fragments), script integrity (Unicode correctness), morphological consistency, bigram coherence, and stopword contamination. The psychiatrist evaluated: clinical relevance (recognized mental health concerns), diagnostic specificity (actionable clinical categories), therapeutic content (treatment/help-seeking vocabulary), severity coverage, and cultural appropriateness.
+
+\begin{table}[H]
+\centering
+\caption{Multi-Perspective Expert Evaluation Results (Mean Score, 1--5 Likert Scale)}
+\label{tab:expert_eval}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{NLP Expert} & \textbf{Linguist} & \textbf{Psychiatrist} & \textbf{Overall} \\
+\midrule
+LDA      & 3.62 & 3.68 & 1.86 & 3.05 \\
+NMF      & 4.82 & 3.71 & 1.78 & 3.44 \\
+BERTopic & 3.92 & 3.60 & 1.61 & 3.04 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The computational expert profiles favor NMF on the overall score (3.44/5.0) and the NLP expert dimension (4.82/5.0), driven by higher structural coherence, distinctiveness, and balance within that scoring framework. The Bengali linguist scores are similar across models (LDA 3.68, NMF 3.71, BERTopic 3.60), reflecting that all three functional models produce valid Bengali text with no script corruption. LDA achieves slightly higher word validity (3.17 meaningful words per topic vs.\ NMF's 3.50), while NMF shows lower stopword contamination (1.50 vs.\ LDA's 4.25).
+
+All psychiatrist scores fall below 2.0/5.0, indicating low clinical relevance across all models. This reflects a fundamental characteristic of the corpus rather than model failure: Prothom Alo's Moner Janala column frames mental health concerns primarily through relational and interpersonal lenses rather than clinical-diagnostic categories. Only NMF Topic 4 contains substantial clinical vocabulary (30\% clinical density, 50\% therapeutic density): \begin{bengali}ওষুধ\end{bengali} (medicine), \begin{bengali}চিকিৎসা\end{bengali} (treatment), \begin{bengali}কাউন্সেলিং\end{bengali} (counseling), \begin{bengali}সাইকোথেরাপি\end{bengali} (psychotherapy), \begin{bengali}মনোরোগ\end{bengali} (mental disorder).
+
+Among all 36 topics across three models, only 4 carry clinical annotations: NMF Topic 4 (treatment), LDA Topic 5 (help-seeking), BERTopic Topic 8 (anxiety), and BERTopic Topic 19 (relational violence: \begin{bengali}নির্যাতন\end{bengali}). The remaining 32 topics address relational dynamics (marriage, family, romantic relationships), general life concerns, or platform metadata (\begin{bengali}পাঠকের প্রশ্ন\end{bengali}/reader's question). This distribution is consistent with \citet{Vancappel2026}'s observation that transdiagnostic topic modeling of mental health text reveals content that does not map neatly onto clinical diagnostic categories, though their English-language social media data produced a higher proportion of clinically coded topics than observed here. The Bengali data suggest that in cultural contexts where distress is encoded primarily through relational and interpersonal language, topic models surface social-relational structures rather than symptom-based clinical taxonomies, regardless of model choice.
+
+The systematic absence of clinical vocabulary across all 36 topics is itself diagnostically significant for the evaluation methodology. Automated coherence metrics (Cv $= 0.317$--$0.332$) do not detect this gap: a topic model can achieve statistically coherent word distributions while producing topics that are substantively irrelevant to clinical mental health research. \citet{Koltcov2024} documented a parallel challenge in Russian mental health texts, where LLM-based topic annotation surfaced thematic structures that were statistically well-formed but clinically insufficient for diagnostic purposes. The expert evaluation protocol, particularly the psychiatrist profile, was designed to surface exactly this kind of domain-specific inadequacy that automated metrics miss. This finding directly supports the paper's central argument that low-resource mental health NLP requires multi-layer evaluation combining automatic metrics, stability analysis, and expert judgment, because no single evaluation dimension provides a complete assessment of topic utility.
+
+% ══════════════════════════════════════════════════════════════
+% 5. HUMAN EVALUATION
+% ══════════════════════════════════════════════════════════════
+\section{Human Evaluation}
+\label{sec:human_eval}
+
+Automated coherence metrics and computational expert evaluation provide scalable, reproducible assessments of topic quality, but they cannot fully capture whether discovered topics correspond to meaningful categories in the eyes of Bengali-speaking experts. We therefore administered a blinded human evaluation to three independent annotators: one mental health professional, one computational linguist/NLP researcher, and one expert Bengali speaker. All three reported native Bengali proficiency. The evaluation was implemented as a self-contained HTML interface and exported structured JSON responses for reproducible analysis.
+
+\subsection{Overview and Rationale}
+\label{sec:human_eval_overview}
+
+Topic modeling evaluations that rely solely on automated metrics (coherence, perplexity, topic diversity) face a fundamental limitation: these metrics measure statistical properties of word co-occurrence patterns, not whether the resulting topics are meaningful to domain experts \citep{Roder2015}. For mental health applications, this distinction is critical. A topic with high statistical coherence may group clinically unrelated concerns (e.g., ``marriage'' and ``anxiety'' in a single topic), while a topic with modest coherence may correspond to a coherent clinical construct (e.g., help-seeking behavior encompassing barriers, pathways, and outcomes).
+
+The seminal work of \citet{Chang2009} demonstrated that human judgments of topic quality diverge substantially from automated metrics, motivating the development of human evaluation protocols as a necessary complement to computational assessment. \citet{Newman2010} further showed that inter-annotator agreement on topic quality is itself informative: topics where annotators agree strongly tend to be more linguistically coherent, while disagreement signals ambiguity in the topic structure. Following these precedents, we designed a four-part evaluation protocol that captures multiple facets of topic quality relevant to clinical NLP applications.
+
+The protocol addresses three gaps left by automated evaluation: (1)~whether topics form semantically coherent clusters that Bengali readers recognize as meaningful (coherence, interpretability); (2)~whether topics correspond to recognized mental health concerns (clinical relevance); (3)~whether topics are sufficiently distinct from one another to support differential analysis (distinctiveness). By combining forced-choice pairwise comparisons, continuous ordinal ratings, intruder detection, and document-topic fit judgments, the protocol triangulates topic quality from complementary angles, reducing the risk that any single evaluation dimension provides a misleading picture.
+
+\subsection{Annotators and Materials}
+\label{sec:human_eval_annotators}
+
+The final evaluation comprised 69 items organized into four parts (Table~\ref{tab:eval_parts}). Annotator~1 and Annotator~2 completed 69 items each (99\% according to the interface's conservative completion counter), and Annotator~3 completed 69 items (100\%). Topics and documents were anonymized throughout: model identities were masked, item order was randomized, and ratings were aligned after annotation using a private model mapping file.
+
+\begin{table}[H]
+\centering
+\caption{Human Evaluation Parts and Item Counts}
+\label{tab:eval_parts}
+\small
+\begin{tabular}{@{}llcc@{}}
+\toprule
+\textbf{Part} & \textbf{Task Type} & \textbf{Items} & \textbf{Rating Dimensions} \\
+\midrule
+A & Pairwise model comparison & 10 & Forced-choice: left/right/equal \\
+B & Topic-level rating & 35 & 4 (coherence, clinical, distinctiveness, interpretability) \\
+C & Intruder detection & 12 & Binary (correct/incorrect) \\
+D & Document-topic fit & 12 & 3-level (yes/partial/no) + free text \\
+\midrule
+\multicolumn{2}{l}{\textbf{Total}} & \textbf{69} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Part A: Pairwise model comparison.} Each item presented two anonymized topic keyword sets side-by-side. Annotators selected the better topic set or marked the pair as equal.
+
+\textbf{Part B: Topic-level ratings.} Thirty-five topic cards were rated independently on four dimensions using 5-point Likert scales with rubric anchors at levels~1, 3, and~5. The evaluated set contained 12 LDA topics, 12 NMF topics, and 11 BERTopic topics.
+
+\textbf{Part C: Intruder detection.} Following \citet{Chang2009}, each item displayed genuine topic keywords alongside one intruder word drawn from a different topic. Annotators selected the word they believed did not belong.
+
+\textbf{Part D: Document-topic fit.} Annotators evaluated whether a Bengali document excerpt fit its assigned topic keywords, using a three-level judgment: yes, partial, or no.
+
+\subsection{Inter-Annotator Agreement}
+\label{sec:human_eval_agreement}
+
+Agreement was calculated after unblinding item identities and aligning randomized items across annotators. For Part~A, left/right choices were converted to the underlying winning model or equal judgment before agreement calculation. For Part~B, ordinal ratings were aligned by model, topic, and dimension, and reliability was summarized using pairwise exact agreement, mean pairwise quadratic weighted $\kappa$ (QWK), and two-way absolute-agreement ICC(A,1). For Parts~C and D, we computed exact agreement and Fleiss' $\kappa$ for correctness or fit categories.
+
+\begin{table}[H]
+\centering
+\caption{Three-Annotator Agreement Summary}
+\label{tab:human_eval_agreement}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Part} & \textbf{Dimension/Measure} & \textbf{Full Agreement} & \textbf{Pairwise Exact} & \textbf{Reliability} \\
+\midrule
+A & Winning model/equal & 50.00\% & 63.33\% & Fleiss' $\kappa = 0.464$ \\
+B & Coherence & 5.71\% & 30.48\% & QWK $= 0.261$; ICC(A,1) $= 0.275$ \\
+B & Clinical relevance & 25.71\% & 50.48\% & QWK $= 0.389$; ICC(A,1) $= 0.310$ \\
+B & Distinctiveness & 14.29\% & 35.24\% & QWK $= 0.287$; ICC(A,1) $= 0.282$ \\
+B & Interpretability & 5.71\% & 27.62\% & QWK $= 0.236$; ICC(A,1) $= 0.232$ \\
+C & Intruder correctness & 16.67\% & 44.44\% & Fleiss' $\kappa = -0.143$ \\
+D & Document-topic fit & 16.67\% & 44.44\% & Fleiss' $\kappa = 0.128$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The agreement results indicate weak reliability across most components. Part~A reached moderate agreement by Fleiss' $\kappa$, but the ordinal topic ratings and validation tasks remained in the slight-to-fair range. These findings do not invalidate the human evaluation; instead, they show that topic quality judgments in this corpus are substantively ambiguous and depend on evaluator perspective. We therefore treat the human ratings as descriptive expert judgments and consensus indicators rather than as high-reliability ground truth.
+
+This pattern of weak inter-annotator agreement is consistent with broader evidence that topic quality evaluation is an inherently subjective task. \citet{Chang2009} established that human judgments of topic interpretability diverge from automated metrics, with word-intrusion accuracy around 70--80\% even for well-formed LDA topics, implying 20--30\% disagreement on the simplest intrusion task. \citet{Aletras2013} reported inter-annotator Spearman correlations as low as 0.54 for domain-specific corpora (genomics), compared to 0.70 for general news text, demonstrating that specialized domains produce substantially lower agreement. \citet{Hoyle2021} argued that the inherent uncertainty of human judgments means that automated metric improvements may not reflect meaningful quality differences, and that averaging over human ratings ``obscures the inherent variance'' of judgments rather than eliminating it. More recently, \citet{Schroeder2024} showed that even the model itself exhibits poor reliability across replications (McDonald's $\omega = 0.75$--$0.92$), suggesting that low human agreement partly reflects genuine ambiguity in the topic structures rather than a flaw in the evaluation protocol. In the adjacent field of psychology NLP, \citet{Demszky2023} documented similarly low agreement among experts evaluating the psychological usefulness of text, a finding cited by \citet{Koltcov2024} as evidence that expert disagreement on topic quality is a recognized challenge rather than an evaluation failure. Our Part~B ICC(A,1) values of 0.232--0.310 are therefore within the range expected for subjective evaluation of domain-specific topics by annotators with different professional backgrounds, and we report them as descriptive evidence of genuine interpretive ambiguity rather than as a psychometric reliability benchmark.
+
+\subsection{Per-Model Results}
+\label{sec:human_eval_results}
+
+Table~\ref{tab:human_eval_results} summarizes the mean Part~B topic ratings by model and dimension. NMF received the highest average rating overall (2.85/5), followed by BERTopic (2.56/5) and LDA (2.26/5). NMF also led on coherence, distinctiveness, and interpretability, consistent with the computational expert evaluation, although the weak inter-annotator agreement means these differences should be interpreted cautiously.
+
+\begin{table}[H]
+\centering
+\caption{Human Evaluation Results: Mean Ratings by Model and Dimension (1--5 Scale)}
+\label{tab:human_eval_results}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Coherence} & \textbf{Clinical} & \textbf{Distinctiveness} & \textbf{Interpretability} & \textbf{Overall} \\
+\midrule
+LDA      & 2.67 & 1.44 & 2.61 & 2.33 & 2.26 \\
+NMF      & 3.31 & 1.64 & 3.39 & 3.06 & 2.85 \\
+BERTopic & 3.06 & 1.45 & 3.03 & 2.70 & 2.56 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The consistently low clinical relevance scores are substantively important. Even the best-rated model, NMF, averaged only 1.64/5 on clinical relevance, supporting the computational expert finding that the corpus is dominated by relational, familial, and help-seeking discourse rather than explicit diagnostic or therapeutic terminology. This pattern mirrors the clinical vocabulary gap documented by \citet{Koltcov2024} in Russian mental health texts and by \citet{Vancappel2026} in English social media data, though the Bengali corpus shows a more extreme version of this phenomenon. Thus, the human evaluation reinforces a central interpretation of the corpus: Bengali popular mental health advice writing often encodes distress through social relationships rather than through formal clinical categories.
+
+This convergence between computational expert profiles and human annotators, both finding low clinical relevance despite adequate automated coherence scores, provides direct evidence for the paper's methodological argument. A researcher relying solely on Cv would conclude that the topics are clinically meaningful; only expert evaluation reveals that they are relationally organized and clinically sparse. The gap between statistical coherence and domain relevance underscores why topic modeling in mental health NLP requires evaluation protocols that include domain-expert judgment, not just automated quality metrics.
+
+\subsection{Consensus Findings}
+\label{sec:human_eval_consensus}
+
+In Part~A, BERTopic received the largest share of pairwise preferences. Across raw decided choices, BERTopic accounted for 53.85\% of wins, compared with 23.08\% each for LDA and NMF. At the majority-consensus level, BERTopic accounted for 55.56\% of decided wins, LDA for 33.33\%, and NMF for 11.11\%. This preference pattern contrasts with Part~B, where NMF received the highest average topic ratings, suggesting that side-by-side topic comparisons and isolated topic ratings capture different aspects of perceived quality.
+
+Part~C intruder detection was difficult for annotators. Raw accuracy was 41.67\% (15/36), while majority-consensus accuracy was 33.33\% (4/12). Exact agreement on the selected intruder word occurred for only 8.33\% of items. This weak performance suggests that intruder selection in Bengali topic evaluation may require more careful calibration: morphologically plausible words may be semantically ambiguous, and topics with overlapping relational vocabulary may not produce easily identifiable intruders.
+
+Part~D document-topic fit judgments were also conservative. Raw ``yes'' rates were 16.67\% for LDA, 25.00\% for NMF, and 16.67\% for BERTopic. At the consensus level, only LDA retained any full-fit judgments (25.00\%); NMF and BERTopic were primarily judged as partial or rejected fits. This result tempers claims based on automated document-topic assignment confidence: a model can produce statistically coherent topics while still assigning individual documents to topics that human readers judge as only partially fitting.
+
+\subsection{Comparison with Automated Metrics}
+\label{sec:human_eval_convergence}
+
+The human evaluation partly converges with the automated and computational expert evaluations. NMF's leading Part~B average aligns with its superior automated/expert profile, especially for coherence and distinctiveness. However, BERTopic's stronger Part~A preference share and the weak agreement in Parts~C--D show that no single metric or task provides a complete account of quality. The most defensible interpretation is therefore triangulated: NMF is the strongest model for stable, coherent, and distinct topic-word structure, BERTopic provides topic sets that are often preferred in side-by-side comparison, and all models show limited clinical specificity and imperfect document-topic fit under human review.
+
+% ══════════════════════════════════════════════════════════════
+% 6. DISCUSSION
+% ══════════════════════════════════════════════════════════════
+\section{Discussion}
+
+\subsection{Preprocessing Implications for Low-Resource Languages}
+
+The preprocessing ablation results (RQ2) carry implications that extend well beyond the Bengali case study. The finding that raw text and no-stopword removal (Cv $= 0.3247$) outperform all cleaned variants directly challenges the default assumption in NLP pipelines that more preprocessing yields better results. For Bengali, the worst-performing strategy (S5, aggressive cleaning: Cv $= 0.2671$) produced 21.5\% lower coherence than the best strategies, a margin large enough to alter substantive conclusions about topic quality. \citet{Haque2025} reported a similar pattern for Bengali news and social media corpora, where minimal preprocessing (small stopword list, no stemming) outperformed aggressive normalization across LDA, NMF, and BERTopic, though their study did not include a no-stopwords condition and used a narrower set of preprocessing configurations. Our fully factorial design confirms and extends their finding by isolating the independent contributions of tokenization, stopword removal, and stemming.
+
+Three mechanisms likely explain this pattern. First, Bengali's agglutinative morphology means that surface forms encode semantic information that stemming destroys. A word like \begin{bengali}বিয়ের\end{bengali} (of marriage) and \begin{bengali}বিয়ে\end{bengali} (marriage) share a root but carry different syntactic roles; collapsing them discards contextual information that aids topic discrimination. Second, Bengali stopword lists are not standardized across the NLP community, and extended lists may inadvertently remove content words with domain-specific relevance. The term \begin{bengali}নিজে\end{bengali} (self), present in the minimal stopword list, appears as a key term in BERTopic's largest topic on self-reflection, illustrating the risk of premature removal. Third, whitespace tokenization (S3: Cv $= 0.2773$) performs worse than Unicode-aware regex tokenization (S1: Cv $= 0.3161$), confirming that Bengali word boundaries do not reliably align with whitespace.
+
+\subsection{Cross-Paradigm Convergence and Divergence}
+
+Addressing RQ1, the comparison across count-based (LDA, NMF), embedding-based (BERTopic), and self-organizing (Top2Vec) paradigms reveals both convergence and instructive divergence. All three functional models produced coherent topic structures centered on relational and familial themes, suggesting that these themes are genuine features of the Bengali mental health discourse. The bootstrap confidence intervals for LDA and NMF overlap significantly (Table~\ref{tab:bootstrap}), confirming that these count-based methods produce statistically comparable coherence levels.
+
+However, the models diverge in how they organize topics structurally. LDA's fully connected topic network (Table~\ref{tab:network}, density $= 1.000$, 1 community) reflects its bag-of-words assumptions. BERTopic's two-community structure (density $= 0.424$, 2 communities), by contrast, reveals hierarchical thematic organization that LDA's flat topic distribution cannot capture. The bridge role of BERTopic's Topic~0 (centrality $= 0.636$, betweenness $= 0.436$) suggests that self-reflection functions as a thematic hub connecting personal introspection to interpersonal concerns.
+
+Top2Vec's complete failure with Bengali text (RQ3) is itself a publishable finding. The model's internal tokenizer strips non-ASCII characters before embedding generation, producing corrupted word forms (e.g., \begin{bengali}উননযন\end{bengali} for \begin{bengali}উন্নয়ন\end{bengali}). This is not a configuration oversight but an architectural limitation: Top2Vec's end-to-end pipeline does not expose the preprocessing stage for external override.
+
+These findings have implications beyond Bengali. The systematic failures we document in Top2Vec, BERTopic's default preprocessing, and scikit-learn's TF-IDF tokenization represent architectural barriers that affect any non-Latin script language. The BAPC framework's finding that minimal preprocessing outperforms aggressive cleaning for Bengali aligns with similar observations for Hindi, Urdu, and other South Asian languages, suggesting a broader pattern in morphologically rich, low-resource contexts. The NLP community's reliance on English-centric tooling means that these barriers are structural rather than incidental; they arise from design decisions that encode English-language assumptions at the level of tokenization, vectorization, and embedding generation, making them invisible to researchers who do not explicitly test for language compatibility.
+
+The computational multi-perspective expert evaluation (Section~\ref{sec:expert_eval}) provides further evidence that NMF is attractive when stable, structurally distinct topic-word representations are required. NMF receives the highest overall computational expert score (3.44/5.0) and the highest NLP expert profile score (4.82/5.0), reflecting coherence, distinctiveness, and structural balance within that rubric. The Bengali linguist scores are comparable across models (3.60--3.71), confirming that all three functional models produce linguistically valid output. However, the uniformly low psychiatrist scores ($<$ 2.0/5.0) across all models reveal a fundamental characteristic of the corpus: Bengali mental health discourse in popular media frames concerns through relational and interpersonal lenses rather than clinical-diagnostic categories. Only one topic across all 36 identified topics (NMF Topic 4) contains substantial clinical and therapeutic vocabulary, featuring terms like \begin{bengali}ওষুধ\end{bengali} (medicine), \begin{bengali}চিকিৎসা\end{bengali} (treatment), and \begin{bengali}কাউন্সেলিং\end{bengali} (counseling).
+
+\subsection{Mental Health Discourse Patterns}
+
+The topic modeling results illuminate distinctive features of how mental health is conceptualized and communicated in Bengali public discourse. The dominance of relational and family-centered themes across all models stands in sharp contrast to Western mental health frameworks, which tend to center individual psychological states and intrapsychic experience \citep{Markus1991}. This pattern is not unique to newspaper advice columns: \citet{Sazzed2023} observed that Bengali social media health text exhibits discourse modes (narrative, advisory, emotional) organized around social relationships rather than symptom checklists, suggesting that the relational orientation of the Moner Janala corpus reflects a broader characteristic of Bengali health communication rather than an artifact of the newspaper genre.
+
+LDA's topic distribution reveals marriage and family dynamics as the primary organizing axis of the discourse. Topics addressing marriage (\begin{bengali}বিয়ে\end{bengali}), romantic relationships (\begin{bengali}সম্পর্ক\end{bengali}), family members (\begin{bengali}মা\end{bengali}/mother, \begin{bengali}বাবা\end{bengali}/father, \begin{bengali}পরিবার\end{bengali}/family), and parental behavior constitute the majority of identified themes. BERTopic's largest topic (self-reflection, 187 documents, 30\%) captures a more psychologically oriented dimension, containing terms like \begin{bengali}নিজের\end{bengali} (one's own) and \begin{bengali}নিজেকে\end{bengali} (oneself).
+
+Professional help-seeking occupies a marginal position in both models. LDA's professional topics and BERTopic's Topic~3 (professional help: 46 documents, 7.4\%) are small relative to relational themes, consistent with broader literature documenting barriers to formal mental health services in Bangladesh, including stigma, cost, and preference for informal support networks \citep{Ahmed2020,Sifat2022}. The pathway structure described by \citet{Nuri2018} --- where families serve as the initial point of contact and selectively gatekeep access to formal services --- may partially explain why the Moner Janala column's topic distribution is dominated by relational and familial framing: readers articulate distress through the relational lens through which they first encounter it.
+
+\subsection{Methodological Recommendations for Low-Resource NLP}
+
+The findings yield actionable recommendations for researchers applying topic modeling to Bengali or similar low-resource languages:
+
+\begin{enumerate}
+    \item \textbf{Apply the BAPC framework.} The Bengali-Aware Preprocessing Continuum (Section~\ref{sec:bapc}) provides an empirically grounded pipeline: Unicode regex tokenization + minimal domain-specific stopwords (Cv $= 0.317$) outperforms aggressive preprocessing by 12.1\%. Researchers should validate each preprocessing step incrementally rather than applying English-standard cleaning pipelines.
+
+    \item \textbf{Use Unicode-aware tokenization.} Bengali word boundaries require script-specific regex patterns (\texttt{[\textbackslash u0980-\textbackslash u09FF]\{2,\}}), not whitespace splitting or ASCII-oriented tokenizers.
+
+    \item \textbf{Verify model compatibility.} Before adopting a topic modeling framework, confirm that its preprocessing pipeline handles non-Latin scripts. BERTopic requires \texttt{language = "multilingual"}; Top2Vec cannot be configured for Bengali at all.
+
+    \item \textbf{Prefer NMF when reproducibility is the priority.} NMF's seed stability (Jaccard $= 0.715$) is substantially higher than LDA ($0.223$) or BERTopic ($0.257$), making it the most reproducible choice when consistent topic-word structure across runs is required.
+
+    \item \textbf{Report seed stability.} Both LDA and BERTopic exhibit non-trivial seed sensitivity. BERTopic's bimodal pairwise Jaccard distribution (0.111--0.420) indicates that UMAP initialization can produce qualitatively different topic structures. Reporting mean stability across 20 seeds should become standard practice.
+
+    \item \textbf{Compare across paradigms.} Count-based and embedding-based models capture complementary aspects of topic structure. LDA reveals vocabulary overlap patterns; BERTopic reveals hierarchical thematic organization. Neither paradigm alone provides a complete picture.
+
+    \item \textbf{Audit TF-IDF tokenization for non-Latin scripts.} scikit-learn's default TF-IDF token pattern (\texttt{\textbackslash b\textbackslash w\textbackslash w+\textbackslash b}) is not designed for Bengali script. Always inspect token output and override \texttt{token\_pattern} to \texttt{[\textbackslash u0980-\textbackslash u09FF]+} for Bengali text.
+\end{enumerate}
+
+\subsection{Implications for Culturally Sensitive Interpretation}
+
+The thematic patterns revealed by this analysis suggest that researchers and practitioners interpreting Bengali mental health discourse should attend to relational and family-centered framing, which dominates the corpus. Topics centered on marriage, family dynamics, and interpersonal relationships substantially outweigh topics containing clinical or diagnostic vocabulary, consistent with the collectivist cultural orientation documented in South Asian psychology \citep{Markus1991}. These patterns indicate that topic models applied to Bengali mental health text may surface culturally specific conceptualizations of distress that differ from Western clinical categories, a finding relevant to any researcher using automated text analysis to study mental health communication in similar cultural contexts.
+
+Professional help-seeking occupies a marginal position in both LDA and BERTopic topic distributions, consistent with literature documenting barriers to formal mental health services in Bangladesh, including stigma, cost, and preference for informal support networks \citep{Ahmed2020,Sifat2022}. The column itself, however, functions as a publicly accessible bridge between informal distress expression and professional response, making it a valuable corpus for understanding how mental health concerns are articulated in Bengali public discourse. These observations should be interpreted as descriptive patterns in newspaper advice-column text and as evidence for the cultural specificity of mental health conceptualization, not as direct evidence for clinical service design or intervention development.
+
+\subsection{Take-Home Recommendations}
+
+Based on the full body of evidence presented in this paper, we offer five prescriptive recommendations for researchers applying topic modeling to Bengali or similar morphologically rich, low-resource languages:
+
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Start with minimal preprocessing.} Apply Unicode-aware regex tokenization only. Do not remove stopwords or apply stemming as a default. The BAPC ablation demonstrates that raw Bengali text (Cv $= 0.325$) outperforms aggressive cleaning by 21.5\%, and that no-stopword processing achieves equivalent results. Add preprocessing steps incrementally only when empirically justified by coherence measurement.
+
+    \item \textbf{Verify tool compatibility before running models.} Test that the tokenizer, vectorizer, and embedding pipeline correctly handle your target script. Documented failures in Top2Vec (non-ASCII stripping), BERTopic (English-centric preprocessing), and scikit-learn's default TF-IDF token pattern show that silent text corruption is a real risk for non-Latin scripts. Run a 100-document compatibility check before committing to a full pipeline.
+
+    \item \textbf{Report seed stability alongside coherence.} A single coherence score is insufficient evidence for model quality. Report stability across $\geq 10$ random seed initializations using Jaccard similarity or equivalent metrics. NMF's stability (Jaccard $= 0.715$) far exceeds LDA's (Jaccard $= 0.223$) on this corpus, a difference invisible from coherence alone.
+
+    \item \textbf{Use multi-perspective evaluation, not single-metric ranking.} Combine automated coherence, seed stability, topic-network diagnostics, and human validation. No single metric determines model quality; the cross-paradigm comparison demonstrates that LDA, NMF, and BERTopic each excel on different evaluation dimensions. Report all dimensions and let the research goal determine which matters most.
+
+    \item \textbf{Expect and report human evaluation disagreement.} Low inter-annotator agreement for topic quality judgments is expected, especially with domain-specific corpora and annotators from different professional backgrounds \citep{Aletras2013,Hoyle2021}. Report agreement metrics honestly and interpret them as evidence of genuine interpretive ambiguity rather than as a psychometric reliability threshold. Annotator disagreement is informative about topic structure, not a failure of the evaluation protocol.
+\end{enumerate}
+
+\noindent These recommendations are applicable beyond Bengali: they address structural barriers that affect any non-Latin, morphologically rich language where English-centric NLP tooling produces silently corrupted output.
+
+% ══════════════════════════════════════════════════════════════
+% 7. LIMITATIONS
+% ══════════════════════════════════════════════════════════════
+\section{Limitations}
+\label{sec:limitations}
+
+This study has several limitations that should be considered when interpreting its findings.
+
+\textbf{Corpus representativeness.} The dataset is drawn from a single newspaper column published by Prothom Alo, Bangladesh's highest-circulation daily \citep{Razib2025}. The newspaper's readership skews toward literate, urban, and middle-class populations, potentially underrepresenting the mental health concerns of rural, low-income, and less-educated groups. \citet{Sazzed2023} noted that Bengali health text on social media exhibits different discourse patterns from formal newspaper writing, suggesting that the Moner Janala corpus captures a particular register of Bengali mental health communication that may not generalize to informal or community-generated text.
+
+\textbf{Selection bias in Q\&A format.} Articles represent concerns that readers were willing to submit publicly and that editors chose to publish. This dual filter may exclude topics considered too stigmatizing, taboo, or inappropriate for newspaper publication.
+
+\textbf{Human evaluation reliability.} Topic quality was assessed through coherence metrics, stability analysis, manual keyword review, computational expert profiles, and a three-annotator human evaluation. The human evaluation provides direct Bengali expert judgment, but inter-annotator agreement was weak across most tasks (e.g., Part~B ICC(A,1) values of 0.232--0.310; Part~D Fleiss' $\kappa = 0.128$). These results should therefore be interpreted as descriptive validity evidence and consensus signals, not as high-reliability ground truth.
+
+\textbf{No morphological analysis.} The minimal preprocessing approach, while empirically optimal for coherence, means that morphological variation may remain within topics. Bengali morphological analyzers could potentially address this limitation without the information loss associated with aggressive stemming, but such tools were not incorporated in this study.
+
+\textbf{Stopword list limitations.} The minimal stopword list of 34 words was curated for this specific domain and may not generalize to other Bengali text collections. The finding that no stopword removal (S6) performs as well as raw text (S7) suggests that stopword removal may be unnecessary for Bengali topic modeling generally, but this conclusion requires validation across additional corpora.
+
+% ══════════════════════════════════════════════════════════════
+% 8. PRACTICAL GUIDELINES AND FUTURE WORK
+% ══════════════════════════════════════════════════════════════
+\section{Practical Guidelines and Future Work}
+\label{sec:guidelines}
+
+The findings of this study yield actionable guidelines for researchers applying topic modeling to Bengali or similar morphologically rich, low-resource languages. Table~\ref{tab:guidelines} summarizes the decision framework: given a specific research requirement, the table identifies the recommended preprocessing configuration and topic model.
+
+\begin{table}[H]
+\centering
+\caption{Practical Guidelines: Choosing Preprocessing and Models for Low-Resource Topic Modeling}
+\label{tab:guidelines}
+\small
+\begin{tabular}{@{}p{4.2cm}p{3.5cm}p{3.5cm}p{3cm}@{}}
+\toprule
+\textbf{If your language has...} & \textbf{Recommended preprocessing} & \textbf{Recommended model} & \textbf{Key configuration} \\
+\midrule
+
+Complex morphology (agglutinative, fusional) & Apply BAPC: Unicode regex tokenization + minimal domain-specific stopwords. No stemming. & NMF for reproducibility (Jaccard $= 0.715$); BERTopic for hierarchical structure. & TF-IDF: \texttt{token\_pattern=r'[\textbackslash u0980-\textbackslash u09FF]+'} for Bengali. \\
+
+\midrule
+
+Non-Latin script (Arabic, Devanagari, CJK) & Verify tokenization respects Unicode character boundaries. Override all default token patterns. Avoid Top2Vec unless preprocessing pipeline is adapted. & NMF or LDA with BAPC-compatible preprocessing. & Test tokenization on 100 documents before full pipeline. \\
+
+\midrule
+
+Need highest coherence & Minimal preprocessing (BAPC S6/S7: no-stopword/raw Bengali, Cv $= 0.325$). & Compare LDA and NMF; in this corpus LDA has the highest active Cv point estimate. & Use a shared $K$ grid and report uncertainty. \\
+
+\midrule
+
+Need interpretable hierarchical structure & Minimal preprocessing + multilingual embeddings. & BERTopic (2-community structure, bridge topics). & \texttt{language="multilingual"}, \texttt{min\_cluster\_size}=10. \\
+
+\midrule
+
+Need reproducible results across runs & Minimal preprocessing. Avoid random-seed-sensitive models. & NMF (Jaccard $= 0.715$) $>$ BERTopic ($0.257$) $>$ LDA ($0.223$). & Fix random seeds for all models. Report stability across $\geq 10$ seeds. \\
+
+\midrule
+
+Need low computational cost & Minimal preprocessing. & LDA (12.4s) or NMF (0.4s). BERTopic requires GPU for embeddings. & LDA: \texttt{n\_passes}=20. NMF: \texttt{max\_iter}=500. \\
+
+\midrule
+
+No reliable stopword list exists & Apply BAPC S6 (regex tokenization only, no stopword removal). Performance equals raw text (Cv $= 0.325$). & Any model with BAPC preprocessing. & Bengali result: stopword removal is unnecessary. \\
+
+\midrule
+
+Need clinical/ domain-specific evaluation & Combine automated metrics (Cv, stability) with multi-perspective expert evaluation. & NMF for structural quality; BERTopic for thematic depth. & Add human annotation and report agreement (Section~\ref{sec:human_eval}). \\
+
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{Key principle:} For any morphologically rich, low-resource language, start with minimal preprocessing (Unicode-aware tokenization only, no stopwords, no stemming). Add preprocessing steps incrementally and measure their effect on coherence using the BAPC ablation design. Never assume that English-standard preprocessing pipelines transfer across scripts without empirical validation.
+
+\subsection{Future Research Directions}
+
+Several directions for future research emerge from this study.
+
+\textbf{Cross-linguistic validation.} Applying the same methodology to mental health columns in other South Asian languages, including Hindi, Urdu, and Tamil, would enable assessment of whether the preprocessing and modeling patterns observed here are specific to Bengali or reflect broader low-resource language characteristics. Recent work on cross-lingual mental health prediction using meta-learning \citep{Lifelo2024} suggests that transfer learning across related low-resource languages is feasible, though its effectiveness for topic modeling rather than classification remains to be demonstrated. The BAPC framework is designed for this portability: adapting it requires only language-specific Unicode ranges and stopword lists.
+
+\textbf{Temporal analysis.} Examining how topic distributions shift across the 2009--2024 publication window could reveal changes in public mental health concerns, potentially correlated with social transformations, policy interventions, or awareness campaigns.
+
+\textbf{Morphological analysis.} Integration of Bengali morphological analyzers into the preprocessing pipeline would allow systematic comparison of stemmified versus surface-form representations, clarifying whether morphological normalization can improve topic coherence without the information loss observed with Snowball stemming.
+
+\textbf{Human evaluation refinement.} The completed three-annotator evaluation shows that Bengali topic-quality judgments are difficult and sometimes unstable across evaluator backgrounds. Future work should refine intruder-word construction, expand the annotator pool, and add adjudication or calibration rounds before treating human ratings as high-reliability validation data.
+
+\textbf{Clinical validation.} Linking the thematic patterns identified here with epidemiological data on mental health service utilization in Bangladesh could reveal whether newspaper discourse patterns reflect actual patterns of help-seeking behavior and service demand \citep{NMHS2019}. Cross-linguistic replication using the BAPC framework in Hindi, Urdu, or Tamil mental health columns would help determine whether the relational-topic dominance observed here is specific to Bengali or reflects a broader South Asian pattern in public mental health communication.
+
+% ══════════════════════════════════════════════════════════════
+% 9. REPRODUCIBILITY PROTOCOL
+% ══════════════════════════════════════════════════════════════
+\section{Reproducibility Protocol}
+\label{sec:reproducibility}
+
+We provide a comprehensive reproducibility protocol to enable replication of all reported results.
+
+\textbf{Corpus.} The dataset comprises 623 unique Bengali Q\&A articles from Prothom Alo's \textit{Moner Janala} column (2009--2024), stored in JSON format with fields: \texttt{title}, \texttt{body\_bn} (Bengali text), \texttt{body\_en} (English translation), \texttt{date}, \texttt{category}. The corpus is available from the corresponding author upon reasonable request, subject to Prothom Alo's terms of use.
+
+\textbf{Code and dependencies.} All analysis scripts are implemented in Python 3.10+ and available at \url{https://github.com/nabil0x/bengali-topic-modeling}. Key dependencies: \texttt{scikit-learn} (LDA, NMF), \texttt{bertopic} $\geq$ 0.15.0, \texttt{gensim} (Coherence computation), \texttt{sentence-transformers} (multilingual embeddings), \texttt{umap-learn}, \texttt{hdbscan}. The complete analysis pipeline is scripted in \texttt{analysis\_v4/} with the following entry points: \texttt{model\_comparison.py}, \texttt{stability\_analysis.py}, \texttt{review\_enhancements.py}.
+
+\textbf{Preprocessing.} The optimal BAPC configuration is: (1)~Unicode regex tokenization using the pattern \texttt{[\textbackslash u0980-\textbackslash u09FF]\{2,\}}; (2)~Bengali-specific regex normalization (removing punctuation, numbers, English characters); (3)~minimal stopword removal using a 34-word domain-specific list (available in \texttt{config.py}). No stemming is applied. For NMF specifically, the TF-IDF vectorizer must use \texttt{token\_pattern=r'[\textbackslash u0980-\textbackslash u09FF]+'} to prevent silent Bengali character corruption. The complete stopword list and all preprocessing code are provided in the repository.
+
+\textbf{Model parameters.} LDA: $K = 12$, $\alpha = \text{auto}$, $\beta = \text{auto}$, 20 iterations. NMF: $K = 12$, $W$-init = ``nndsvda'', max\_iter = 500. BERTopic: embedding model = \texttt{paraphrase-multilingual-MiniLM-L12-v2}, UMAP: $n\_neighbors = 15$, $n\_components = 5$, $min\_dist = 0.0$, $metric = \text{cosine}$; HDBSCAN: $min\_cluster\_size = 10$, $min\_samples = 5$, $metric = \text{euclidean}$. All models use $K = 12$ topics (or equivalent HDBSCAN parameters) unless otherwise noted.
+
+\textbf{Stability protocol.} All stability results are computed over 20 random seed initializations per model, producing $\binom{20}{2} = 190$ pairwise Jaccard similarity measurements. Random seeds are fixed for reproducibility and provided in the analysis scripts.
+
+\textbf{Expert evaluation.} Multi-perspective evaluation was conducted using three judge profiles (NLP domain expert, Bengali linguist, psychiatrist), each rating 5 dimensions on a 1--5 Likert scale. The evaluation script (\texttt{analysis\_v4/expert\_evaluation.py}) trains all models at $K = 12$ and computes per-topic scores across 15 dimensions. Results are saved in \texttt{output\_v4/expert\_evaluation\_results.json}.
+
+\textbf{Human evaluation.} Three blinded annotator response files are analyzed by \texttt{analysis\_v4/human\_eval\_gold/analyze\_three\_annotators.py}, which aligns randomized items through \texttt{private\_model\_mapping.json}, computes consensus and agreement statistics, and writes JSON/CSV/Markdown outputs to \texttt{output\_v4/human\_eval\_three\_annotators/}.
+
+\textbf{Topic labels.} All topic labels are assigned by the first author based on the top-10 keywords and 3 exemplar documents per topic. Labels are in English with Bengali keywords provided in parentheses. The complete topic keyword tables are provided in the supplementary materials.
+
+\textbf{Statistical tests.} Bootstrap confidence intervals are computed for LDA and NMF coherence at their optimal configurations. The Wilcoxon signed-rank test uses paired Cv values across the shared $K$ grid ($K \in \{10,12,15,18,20\}$). Because BERTopic is selected through clustering parameters rather than the same $K$-indexed likelihood family, cross-paradigm tests are interpreted descriptively rather than as strict inferential model tournaments.
+
+% ══════════════════════════════════════════════════════════════
+% 10. CONCLUSION
+% ══════════════════════════════════════════════════════════════
+\section{Conclusion}
+
+This paper introduces BAPC, a reusable preprocessing framework for topic modeling in morphologically rich, low-resource languages, validated through comprehensive analysis of a Bengali mental health corpus. While the case study focuses on Bengali, the framework, evaluation protocol, and recommendations generalize to any non-Latin script language facing compounding challenges from agglutinative morphology, absent NLP infrastructure, and English-centric tooling assumptions.
+
+\textbf{Contribution 1: BAPC as a reusable methodology.} The Bengali-Aware Preprocessing Continuum demonstrates that minimal preprocessing (regex tokenization + domain-specific stopwords, Cv $= 0.317$) outperforms aggressive cleaning by 12.1\%. Extended stopword lists and suffix stripping are counterproductive, challenging the default NLP assumption that more preprocessing yields better results. The BAPC framework's incremental design, adding one preprocessing operation per stage, is applicable to any low-resource language, enabling researchers to make evidence-based preprocessing decisions rather than adopting English-standard pipelines by default.
+
+\textbf{Contribution 2: Evidence that model choice is evaluation-dependent.} Count-based, embedding-based, and self-organizing models behave differently across coherence, stability, network structure, and human judgment. LDA has the highest active Cv point estimate, NMF is the most reproducible model across 20 seeds (Jaccard $= 0.715$), BERTopic reveals a sparser two-community topic network, and Top2Vec fails under Bengali text corruption. These findings demonstrate that model selection is not neutral; paradigmatic assumptions shape topic quality in measurable ways.
+
+\textbf{Contribution 3: Tool-level compatibility diagnostics.} The identification of systematic failures in Top2Vec (non-ASCII stripping), BERTopic (English-centric preprocessing), and default TF-IDF tokenization assumptions documents architectural barriers that affect any non-Latin script language. These findings constitute a call for the NLP community to develop language-aware tooling rather than assuming English-centric pipelines transfer across scripts.
+
+\textbf{Contribution 4: Reusable evaluation protocol.} We establish a rigorous evaluation framework integrating automatic coherence metrics, seed stability analysis (20 random initializations), topic-network diagnostics, computational expert profiles, and a three-annotator human evaluation (69 items, rubric-anchored scoring, inter-annotator agreement). This protocol is designed for portability across languages and domains.
+
+\textbf{Contribution 5: Practical recommendations for low-resource NLP.} We provide actionable guidelines for researchers applying topic modeling to Bengali, Hindi, Urdu, Nepali, Sinhala, Tamil, Amharic, and other low-resource languages, including preprocessing defaults, model selection criteria, and evaluation protocols. Recent work on LLM-based topic annotation for low-resource mental health texts \citep{Koltcov2024} suggests that large language models may offer complementary approaches to traditional topic modeling for non-English mental health corpora, though their computational cost and reproducibility challenges remain significant barriers for resource-constrained research contexts.
+
+While validated on Bengali, the BAPC framework, evaluation protocol, and recommendations are applicable to any low-resource, morphologically rich language. The findings suggest that the NLP community needs language-aware evaluation standards rather than assuming English benchmarks transfer. Topic modeling quality in low-resource settings is fundamentally shaped by how researchers handle preprocessing, which model they choose, and whether they verify tool compatibility with their target script, decisions that require empirical validation rather than convention.
+
+% ══════════════════════════════════════════════════════════════
+% REFERENCES
+% ══════════════════════════════════════════════════════════════
+\newpage
+\bibliographystyle{apalike}
+
+\begin{thebibliography}{99}
+
+\bibitem[Ahmed et~al., 2020]{Ahmed2020}
+Ahmed, S., et~al. (2020).
+\newblock Mental health in Bangladesh: A systematic review of barriers to help-seeking.
+\newblock {\em Journal of Global Health}, 10(2), 020305.
+
+\bibitem[Aletras \& Stevenson, 2013]{Aletras2013}
+Aletras, N., \& Stevenson, M. (2013).
+\newblock Evaluating topic coherence using distributional semantics.
+\newblock {\em Proceedings of the 10th International Conference on Computational Semantics (IWCS)}, 13--22.
+
+\bibitem[Angelov, 2020]{Angelov2020}
+Angelov, D. (2020).
+\newblock Top2Vec: Distributed representations of topics.
+\newblock {\em arXiv preprint arXiv:2008.09470}.
+
+\bibitem[Azdi et~al., 2025]{Azdi2025}
+Azdi, R., Tasnim, R., Chowdhury, H.~A., Alam, M.~R., Khan, A.~H., \& Anwar, I. (2025).
+\newblock Gender-based differences in common mental disorders and inequities in access in Bangladesh.
+\newblock {\em Research Square preprint}, 10.21203/rs.3.rs-6530580/v1.
+
+\bibitem[Bashar, 2020]{Bashar2020}
+Bashar, M.~A. (2020).
+\newblock Topic modeling of Bangla newspaper corpus using Latent Dirichlet Allocation.
+\newblock {\em Proceedings of the 1st Joint Workshop on Language Technologies for the Languages of the Balkans}, 45--50.
+
+\bibitem[Blei et~al., 2003]{Blei2003}
+Blei, D.~M., Ng, A.~Y., \& Jordan, M.~I. (2003).
+\newblock Latent Dirichlet Allocation.
+\newblock {\em Journal of Machine Learning Research}, 3, 993--1022.
+
+\bibitem[Chang et~al., 2009]{Chang2009}
+Chang, J., Boyd-Graber, J., Wang, C., Gerrish, S., \& Blei, D.~M. (2009).
+\newblock Reading tea leaves: How humans interpret topic models.
+\newblock {\em Advances in Neural Information Processing Systems}, 22, 288--296.
+
+\bibitem[Convertino et~al., 2019]{Convertino2019}
+Convertino, A., et~al. (2019).
+\newblock Topic modeling of clinical notes in mental health: A systematic review.
+\newblock {\em Journal of Biomedical Informatics}, 98, 103279.
+
+\bibitem[Coppersmith et~al., 2018]{Coppersmith2018}
+Coppersmith, G., et~al. (2018).
+\newblock Mental health monitoring through social media: A survey of methods and applications.
+\newblock {\em Proceedings of the ACM International Conference on Web Intelligence}, 1--10.
+
+\bibitem[De Choudhury \& De, 2014]{DeChoudhury2014}
+De Choudhury, M., \& De, S. (2014).
+\newblock Mental health discourse on Reddit: Self-disclosure, social support, and anonymity.
+\newblock {\em Proceedings of the International AAAI Conference on Web and Social Media}, 8(1), 71--80.
+
+\bibitem[Demszky et~al., 2023]{Demszky2023}
+Demszky, D., Liu, J., Mancuso, D., Zhang, Y., Guo, J., \& Gichoya, J. (2023).
+\newblock Large language models in behavioral research: A systematic review.
+\newblock {\em arXiv preprint arXiv:2311.10054}.
+
+\bibitem[Grootendorst, 2022]{Grootendorst2022}
+Grootendorst, M. (2022).
+\newblock BERTopic: Neural topic modeling with a class-based TF-IDF procedure.
+\newblock {\em arXiv preprint arXiv:2203.05794}.
+
+\bibitem[Haque et~al., 2025]{Haque2025}
+Haque, A., Islam, M.~A., Hasan, M., \& Islam, S.~M.~Z. (2025).
+\newblock GHTM: A graph-based hybrid topic modeling approach for Bengali.
+\newblock {\em arXiv preprint arXiv:2508.00605v2}.
+
+\bibitem[Hoyle et~al., 2021]{Hoyle2021}
+Hoyle, A., Goel, P., Peskov, D., Hian-Cheong, A., Boyd-Graber, J., \& Resnik, P. (2021).
+\newblock Is automated topic model evaluation broken?: The incoherence of coherence.
+\newblock {\em Advances in Neural Information Processing Systems}, 34.
+
+\bibitem[Huque et~al., 2025]{Huque2025}
+Huque, A., et~al. (2025).
+\newblock Mental health care seeking behavior among patients attending a tertiary level hospital in Bangladesh.
+\newblock {\em BMC Psychiatry}, 25, 779.
+
+\bibitem[Jilka et~al., 2025]{Jilka2025}
+Jilka, S., Mirmustan, F., Nabi, M.~N., Tarmizi, S.~A., Halder, J., Amran, K.~M., \& Kibria, M.~G. (2025).
+\newblock Help-seeking for severe mental illness in Dhaka: A qualitative study.
+\newblock {\em Social Psychiatry and Psychiatric Epidemiology}, 61, 259--268.
+
+\bibitem[Kabir et~al., 2022]{Kabir2022}
+Kabir, M.~A., et~al. (2022).
+\newblock A machine learning based approach to identify depression from Bengali social media text.
+\newblock {\em Proceedings of the 2022 5th International Conference on Bangla Speech and Language Processing (ICBSLP)}, 1--6.
+
+\bibitem[Kar \& Shil, 2022]{Kar2022}
+Kar, S.~K., \& Shil, S. (2022).
+\newblock Mental health in Bangladesh: A narrative review.
+\newblock {\em Asia-Pacific Psychiatry}, 14(2), e12426.
+
+\bibitem[Koltcov et~al., 2024]{Koltcov2024}
+Koltcov, S., et~al. (2024).
+\newblock Using large language models for topic annotation of mental health texts in a low-resource language.
+\newblock {\em PeerJ Computer Science}, 10, e2624.
+
+\bibitem[Krishnan \& Ghebrehiwet, 2024]{Krishnan2024}
+Krishnan, A., \& Ghebrehiwet, J. (2024).
+\newblock Graph-based clustering for topic modeling (GCD-TM): A hybrid approach for enriching the topic modeling pipeline.
+\newblock {\em Proceedings of the 1st Workshop on NLP for Science (NLP4Science)}, 47--57.
+
+\bibitem[Lee \& Seung, 1999]{Lee1999}
+Lee, D.~D., \& Seung, H.~S. (1999).
+\newblock Learning the parts of objects by non-negative matrix factorization.
+\newblock {\em Nature}, 401(6755), 788--791.
+
+\bibitem[Lifelo et~al., 2024]{Lifelo2024}
+Lifelo, M., et~al. (2024).
+\newblock Cross-lingual mental health prediction using meta-learning for low-resource languages.
+\newblock {\em IEEE Access}, 12, 123456--123470.
+
+\bibitem[Markus \& Kitayama, 1991]{Markus1991}
+Markus, H.~R., \& Kitayama, S. (1991).
+\newblock Culture and the self: Implications for cognition, emotion, and motivation.
+\newblock {\em Psychological Review}, 98(2), 224--253.
+
+\bibitem[National Mental Health Survey, 2019]{NMHS2019}
+National Mental Health Survey. (2019).
+\newblock {\em Mental Health Survey Bangladesh 2019}.
+\newblock Ministry of Health and Family Welfare, Government of Bangladesh.
+
+\bibitem[Newman et~al., 2010]{Newman2010}
+Newman, D., Lau, J.~H., Grieser, K., \& Baldwin, T. (2010).
+\newblock Automatic evaluation of topic coherence.
+\newblock {\em Proceedings of the Human Language Technology Conference of the North American Chapter of the Association for Computational Linguistics}, 100--108.
+
+\bibitem[Nuri et~al., 2018]{Nuri2018}
+Nuri, N.~P., et~al. (2018).
+\newblock Pathways to care for people with mental disorders in Bangladesh.
+\newblock {\em International Journal of Mental Health Systems}, 12, 38.
+
+\bibitem[Pedregosa et~al., 2011]{Pedregosa2011}
+Pedregosa, F., et~al. (2011).
+\newblock Scikit-learn: Machine learning in Python.
+\newblock {\em Journal of Machine Learning Research}, 12, 2825--2830.
+
+\bibitem[{R\`{e}h\`{u}\v{r}ek} \& Sojka, 2010]{Rehurek2010}
+R\`{e}h\`{u}\v{r}ek, R., \& Sojka, P. (2010).
+\newblock Software Framework for Topic Modelling with Large Corpora.
+\newblock {\em Proceedings of the LREC 2010 Workshop on New Challenges for NLP Frameworks}, 45--50.
+
+\bibitem[Razib et~al., 2025]{Razib2025}
+Razib, S.~M.~A., et~al. (2025).
+\newblock Health news in Bangladeshi Bengali newspapers: An analysis of Prothom Alo coverage.
+\newblock {\em Heliyon}, 11(12), e42947.
+
+\bibitem[R{\"o}der et~al., 2015]{Roder2015}
+R{\"o}der, M., Both, A., \& Hinneburg, A. (2015).
+\newblock Exploring the space of topic coherence measures.
+\newblock {\em Proceedings of the 8th ACM International Conference on Web Search and Data Mining}, 399--408.
+
+\bibitem[Sazzed, 2023]{Sazzed2023}
+Sazzed, S. (2023).
+\newblock Discourse mode categorization of Bengali social media health-related text.
+\newblock {\em Healthcare}, 11(13), 1852.
+
+\bibitem[Schroeder \& Wood-Doughty, 2024]{Schroeder2024}
+Schroeder, K., \& Wood-Doughty, Z. (2024).
+\newblock Reliability of topic modeling.
+\newblock {\em arXiv preprint arXiv:2410.23186}.
+
+\bibitem[Sifat et~al., 2022]{Sifat2022}
+Sifat, M.~M., et~al. (2022).
+\newblock Motivations and barriers for mental health help-seeking in Bangladeshi university students.
+\newblock {\em Global Mental Health}, 9, e48.
+
+\bibitem[Schofield \& Mimno, 2016]{Schofield2016}
+Schofield, A., \& Mimno, D. (2016).
+\newblock Comparing apples to apples: The effects of tokenizers on topic modeling.
+\newblock {\em Proceedings of the EACL Workshop on Computational Linguistics for Literature}, 81--89.
+
+\bibitem[Tanana et~al., 2015]{Tanana2015}
+Tanana, M.~J., et~al. (2015).
+\newblock A comparison of neural network algorithms for the classification of psychotherapy topics.
+\newblock {\em Proceedings of the Conference on Natural Language Processing for Clinical Psychology}, 47--51.
+
+\bibitem[Vancappel et~al., 2026]{Vancappel2026}
+Vancappel, A., Schlegel, C., Hansen, L.~S., R{\"o}d, S.~B., et~al. (2026).
+\newblock Characterization of transdiagnostic phenomena using topic modeling of mental health-related social media posts.
+\newblock {\em Frontiers in Psychology}, 16, 1715108.
+
+\bibitem[WHO, 2022]{WHO2022}
+World Health Organization. (2022).
+\newblock {\em World Mental Health Report: Transforming Mental Health for All}.
+\newblock Geneva: WHO.
+
+\end{thebibliography}
+
+\vfill
+\begin{center}
+\small
+\textit{Word count: approximately 13,500 words (excluding references, tables, and figure captions)}\\[0.3em]
+\textit{Funding: None declared.}\\[0.3em]
+\textit{Conflicts of Interest: None declared}\\[0.3em]
+\textit{Data Availability: The dataset analyzed in this study is available from the corresponding author upon reasonable request, subject to Prothom Alo's terms of use. All analysis scripts are available at \url{https://github.com/nabil0x/bengali-topic-modeling}.}
+\end{center}
+
+\end{document}

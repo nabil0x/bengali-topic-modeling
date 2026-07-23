@@ -228,7 +228,7 @@ The preprocessing ablation in this study addresses this gap by evaluating seven 
 
 \subsection{Dataset}
 
-This study analyzes 623 unique question-and-answer articles collected from Prothom Alo's ``Moner Janala'' (\begin{bengali}সবার জন্য মনের জানালা\end{bengali}, ``Window to the Mind for All'') column, published between the column's launch in 2009 and 2024. Moner Janala is Bangladesh's most prominent public mental health advice platform, hosted by Prothom Alo, the country's highest-circulation daily newspaper \citep{Razib2025}. Each article pairs a reader's submitted mental health question with a response from a qualified clinician, creating a corpus that captures how Bengali-speaking populations articulate psychological distress and seek professional guidance through a publicly accessible medium.
+This study analyzes 623 unique question-and-answer articles collected from Prothom Alo's ``Moner Janala'' (\begin{bengali}সবার জন্য মনের জানালা\end{bengali}, ``Window to the Mind for All'') column, published between the column's launch in 2009 and 2024. The curated dataset is publicly available at Zenodo \citep{Mollah2026}. Moner Janala is Bangladesh's most prominent public mental health advice platform, hosted by Prothom Alo, the country's highest-circulation daily newspaper \citep{Razib2025}. Each article pairs a reader's submitted mental health question with a response from a qualified clinician, creating a corpus that captures how Bengali-speaking populations articulate psychological distress and seek professional guidance through a publicly accessible medium.
 
 The corpus represents a diverse range of mental health concerns. Articles average approximately 2,114 characters in length, yielding roughly 206 tokens after preprocessing. The dataset was de-duplicated to ensure each entry represented a unique Q\&A pair. No demographic metadata (age, gender, geographic location) accompanies the submissions, though the column's readership profile and editorial selection introduce implicit biases discussed in Section~\ref{sec:limitations}.
 
@@ -1059,7 +1059,7 @@ Several directions for future research emerge from this study.
 
 We provide a comprehensive reproducibility protocol to enable replication of all reported results.
 
-\textbf{Corpus.} The dataset comprises 623 unique Bengali Q\&A articles from Prothom Alo's \textit{Moner Janala} column (2009--2024), stored in JSON format with fields: \texttt{title}, \texttt{body\_bn} (Bengali text), \texttt{body\_en} (English translation), \texttt{date}, \texttt{category}. The corpus is available from the corresponding author upon reasonable request, subject to Prothom Alo's terms of use.
+\textbf{Corpus.} The dataset comprises 623 unique Bengali Q\&A articles from Prothom Alo's \textit{Moner Janala} column (2009--2024), stored in JSON format with fields: \texttt{title}, \texttt{body\_bn} (Bengali text), \texttt{body\_en} (English translation), \texttt{date}, \texttt{category}. The dataset is publicly available at Zenodo \citep{Mollah2026}.
 
 \textbf{Code and dependencies.} All analysis scripts are implemented in Python 3.10+ and available at \url{https://github.com/nabil0x/bengali-topic-modeling}. Key dependencies: \texttt{scikit-learn} (LDA, NMF), \texttt{bertopic} $\geq$ 0.15.0, \texttt{gensim} (Coherence computation), \texttt{sentence-transformers} (multilingual embeddings), \texttt{umap-learn}, \texttt{hdbscan}. The complete analysis pipeline is scripted in \texttt{analysis\_v4/} with the following entry points: \texttt{model\_comparison.py}, \texttt{stability\_analysis.py}, \texttt{review\_enhancements.py}.
 
@@ -1219,6 +1219,11 @@ Markus, H.~R., \& Kitayama, S. (1991).
 \newblock Culture and the self: Implications for cognition, emotion, and motivation.
 \newblock {\em Psychological Review}, 98(2), 224--253.
 
+\bibitem[Mollah \& Nabil, 2026]{Mollah2026}
+Mollah, M.~A.~R., \& Nabil, A.~N. (2026).
+\newblock Moner Janala: A Curated Bengali Mental Health Advice Dataset from Newspaper Columns [Dataset].
+\newblock {\em Zenodo}. \url{https://doi.org/10.5281/zenodo.21481172}.
+
 \bibitem[National Mental Health Survey, 2019]{NMHS2019}
 National Mental Health Survey. (2019).
 \newblock {\em Mental Health Survey Bangladesh 2019}.
@@ -1297,7 +1302,7 @@ World Health Organization. (2022).
 \textit{Word count: approximately 13,500 words (excluding references, tables, and figure captions)}\\[0.3em]
 \textit{Funding: None declared.}\\[0.3em]
 \textit{Conflicts of Interest: None declared}\\[0.3em]
-\textit{Data Availability: The dataset analyzed in this study is available from the corresponding author upon reasonable request, subject to Prothom Alo's terms of use. All analysis scripts are available at \url{https://github.com/nabil0x/bengali-topic-modeling}.}
+\textit{Data Availability: The curated dataset is publicly available at Zenodo: \url{https://doi.org/10.5281/zenodo.21481172}. All analysis scripts are available at \url{https://github.com/nabil0x/bengali-topic-modeling}.}
 \end{center}
 
 \end{document}

@@ -1,5 +1,7 @@
 # Language-Aware Topic Modeling for Bengali Mental Health Corpora
 
+**Project page:** [research.glyphsmith.dev/bapc-advice-columns](https://research.glyphsmith.dev/bapc-advice-columns), part of [Glyphsmith](https://glyphsmith.dev/), the research and engineering practice of Ann Naser Nabil.
+
 Analysis code for the paper **"Language-Aware Topic Modeling for Non-Latin Low-Resource Mental Health Corpora"**, which introduces the **Bengali-Aware Preprocessing Continuum (BAPC)** — a diagnostic framework for evaluating preprocessing and model compatibility in low-resource topic modeling.
 
 ## Citation
